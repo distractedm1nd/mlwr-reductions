@@ -104,9 +104,8 @@ def moduleOf (env : Environment) (n : Name) : Name :=
   | none => env.mainModule
 
 /-- Endpoint-named, project-owned declarations of the current environment with no recorded
-census pin.  Internal and private names are skipped (a private helper is not a deliverable
-endpoint), as is `MLWR.Meta.Tests` unless `excludeTests := false` — that library holds forged
-declarations exercising the census machinery's rejection paths, this module's own included. -/
+census pin. Internal and private names are skipped (a private helper is not a deliverable
+endpoint), as is any `MLWR.Meta.Tests` namespace unless `excludeTests := false`. -/
 def unpinnedEndpoints (env : Environment) (excludeTests : Bool := true) : Array Name := Id.run do
   let pins := censusPinExt.getState env
   let mut bad : Array Name := #[]

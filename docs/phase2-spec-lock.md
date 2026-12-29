@@ -20,17 +20,17 @@
 
 **Locked Definitions:**
 - `abbrev Rq (n k : ℕ) : Type := AdjoinRoot (Polynomial.X ^ n + 1 : Polynomial (ZMod (2 ^ k)))` (Carbon Fix L3; `CommRing` instance is automatic from Mathlib).
-- `noncomputable def coeffEquiv (n k : ℕ) (hn : 0 < n) : Rq n k ≃ₗ[ZMod (2 ^ k)] (Fin n → ZMod (2 ^ k))` (via `AdjoinRoot.powerBasis` + `Polynomial.monic_X_pow_add_C`).
-- `def epsHom (n k : ℕ) (hk : 1 ≤ k) : Rq n k →+* ZMod 2` — evaluation at `1` modulo `2` (`sum_i coeff_i mod 2`).
-- `def secretIdeal (n k ℓ : ℕ) (s : Fin ℓ → Rq n k) : Ideal (Rq n k) := Ideal.span (Set.range s)`.
+- `noncomputable def coeffEquiv (n k : ℕ) (hn : 0 < n) : Rq n k ≃ₗ[ZMod (2 ^ k)] (Fin n → ZMod (2 ^ k))` (via `AdjoinRoot.powerBasis'` + `Polynomial.monic_X_pow_add_C`).
+- `noncomputable def epsHom (n k : ℕ) (hk : 1 ≤ k) : Rq n k →+* ZMod 2` — evaluation at `1` modulo `2` (`sum_i coeff_i mod 2`).
+- `noncomputable def secretIdeal (n k ℓ : ℕ) (s : Fin ℓ → Rq n k) : Ideal (Rq n k) := Ideal.span (Set.range s)`.
 - `def isGoodSecret (n k ℓ : ℕ) (s : Fin ℓ → Rq n k) : Prop := ∃ j : Fin ℓ, s j ∉ Ideal.span {(2 : Rq n k)}`.
 
 **Locked Theorems:**
 1. **`epsHom_coeff_sum`** — `epsHom n k hk f = ∑ i : Fin n, ZMod.castHom ... (coeffEquiv n k hn f i)` (bridges algebraic `AdjoinRoot` hom to coordinate sum mod 2).
-2. **`isUnit_iff_epsHom_eq_one`** (power-of-two `n = 2 ^ r`, `1 ≤ k`): `IsUnit f ↔ epsHom n k hk f = 1`.
-3. **`X_sub_one_pow_eq_two_mul_unit`** (`n = 2 ^ r`, `r ≥ 1`, `1 ≤ k`): `∃ u : Rq (2 ^ r) k, IsUnit u ∧ (AdjoinRoot.root _ - 1) ^ (2 ^ r) = 2 * u`.
-4. **`two_mem_span_X_sub_one`** (`n = 2 ^ r`, `r ≥ 1`, `1 ≤ k`): `(2 : Rq (2 ^ r) k) ∈ Ideal.span {AdjoinRoot.root _ - 1}` and `RingHom.ker (epsHom (2 ^ r) k hk) = Ideal.span {AdjoinRoot.root _ - 1}`.
-5. **`two_mem_secretIdeal_of_isGoodSecret`** (`Corollary 1.3'`, `n = 2 ^ r`, `r ≥ 1`, `1 ≤ k`):
+2. **`isUnit_iff_epsHom_eq_one`** (`n = 2 ^ r`, `1 ≤ k`): `IsUnit f ↔ epsHom (2 ^ r) k hk f = 1`.
+3. **`X_sub_one_pow_eq_two_mul_unit`** (`n = 2 ^ r`, `1 ≤ k`): `∃ u : Rq (2 ^ r) k, IsUnit u ∧ (AdjoinRoot.root _ - 1) ^ (2 ^ r) = 2 * u`.
+4. **`two_mem_span_X_sub_one`** and **`ker_epsHom_eq_span_X_sub_one`** (`n = 2 ^ r`, `1 ≤ k`): `(2 : Rq (2 ^ r) k) ∈ Ideal.span {AdjoinRoot.root _ - 1}` and `RingHom.ker (epsHom (2 ^ r) k hk) = Ideal.span {AdjoinRoot.root _ - 1}`.
+5. **`two_mem_secretIdeal_of_isGoodSecret`** (`Corollary 1.3'`, `n = 2 ^ r`, `1 ≤ k`):
    `isGoodSecret (2 ^ r) k ℓ s → Ideal.span {(2 : Rq (2 ^ r) k)} ≤ secretIdeal (2 ^ r) k ℓ s`.
    *(Exact proof route: in a local ring with principal nilpotent maximal ideal `(π)` and `π ^ n = 2 * u`, any `s_j ∉ (2)` has `π`-adic valuation `v < n`, hence `2 ∈ (π ^ n) ≤ (π ^ v) = (s_j) ≤ I_s`.)*
 
@@ -65,47 +65,51 @@
 ### 1.3 `MLWR/SearchReduction.lean` — All-Rational Theorem B1, `CBD_1` Optimality, & Concrete Capstones
 
 **Locked Definitions:**
-- Finite discrete noise distribution `NoisePMF (B : ℕ)` on `Fin (2 * B + 1)` (representing integers `-B .. B` via `toInt (i : Fin (2 * B + 1)) : ℤ := (i : ℤ) - B`):
+- Finite discrete noise distribution `NoisePMF (B : ℕ)` on `Fin (2 * B + 1)` (representing integers `-B .. B` via `noiseToInt (i : Fin (2 * B + 1)) : ℤ := (i : ℤ) - B`):
   - `prob : Fin (2 * B + 1) → ℚ`, `hnonneg : ∀ i, 0 ≤ prob i`, `hsum : ∑ i, prob i = 1`, `hsym : ∀ i, prob (Fin.rev i) = prob i`.
 - Stay probability:
-  - `def pStay (K B : ℕ) (χ : NoisePMF B) (r : Fin K) : ℚ := ∑ i : Fin (2 * B + 1), if 0 ≤ (r : ℤ) + toInt i ∧ (r : ℤ) + toInt i < K then χ.prob i else 0`.
+  - `def pStay (K B : ℕ) (χ : NoisePMF B) (r : Fin K) : ℚ := ∑ i : Fin (2 * B + 1), if 0 ≤ (r : ℤ) + noiseToInt i ∧ (r : ℤ) + noiseToInt i < K then χ.prob i else 0`.
 - Per-coordinate Rényi partition sum (integer `α ≥ 2`, pure `ℚ`!):
   - `def rhoAlpha (K B α : ℕ) (χ : NoisePMF B) : ℚ := (∑ r : Fin K, (pStay K B χ r)⁻¹ ^ (α - 1)) / (K : ℚ)`.
 - Explicit sample-preserving reduction `roundAdv`:
-  - Given `A : (Fin m → (Fin ℓ → Rq n k) × (Fin n → ZMod p)) → (Fin ℓ → Rq n k)`, `roundAdv A` rounds each noisy sample `b_i` via `roundFloor` (or `roundNear` with shift `c`) and feeds `(a, y)` to `A` — **plain computable `def` pinned `assert_computable`** (`fv-preflight` §3!).
-- Exact rational Search-MLWR and Search-MLWE winning probabilities (`advMLWR`, `advMLWE`) over finite secret distribution `ψ : (Fin ℓ → Rq n k) → ℚ` (`0 ≤ ψ s`, `∑ s, ψ s = 1`), and bad-secret mass:
+  - Given deterministic `A : (Fin m → (Fin ℓ → Rq n k) × (Fin n → ZMod (2 ^ (k - κ)))) → (Fin ℓ → Rq n k)`, `roundAdv A` rounds each noisy sample `b_i` via `roundShift k κ c` (bridged to `roundFloor` at `c = 0` and `roundNear` at `c = 2 ^ (κ - 1)`) and feeds `(a, y)` to `A` — **plain computable `def` pinned `assert_computable`** (`fv-preflight` §3!). Bounds for randomized adversaries follow by averaging over coins using convexity of `u ↦ (max 0 (u - pBad)) ^ α`.
+- Exact rational Search-MLWR and Search-MLWE winning probabilities (`advMLWR`, `advMLWE`) over finite secret distribution `ψ : SecretPMF n k ℓ` (`0 ≤ ψ.prob s`, `∑ s, ψ.prob s = 1`), and bad-secret mass:
   - `def pBad (n k ℓ : ℕ) (ψ : SecretPMF n k ℓ) : ℚ := ∑ s : Fin ℓ → Rq n k, if ¬ isGoodSecret n k ℓ s then ψ.prob s else 0`.
 
 **Locked Theorems (including ALL Round 2 fixes!):**
-1. **`pStay_pos_of_two_mul_le`** (**Neon Round 2 Fix!**): Assuming `2 * B ≤ K` (`0 < K`) and symmetric `χ`, `∀ r : Fin K, 1 / 2 ≤ pStay K B χ r` (hence `0 < pStay K B χ r`). *(Also prove the sharper `pStay K B χ r ≥ (1 + χ(0)) / 2` under `2 * B ≤ K`, and an alternative positivity lemma `pStay_pos_of_zero_pos` requiring only `0 < χ(0)` and `B < K`!)*
+1. **`pStay_pos_of_two_mul_le`** (**Neon Round 2 Fix!**): Assuming `2 * B ≤ K` and symmetric `χ`, `∀ r : Fin K, (1 + χ.prob ⟨B, _⟩) / 2 ≤ pStay K B χ r ∧ 0 < pStay K B χ r` (in particular `1 / 2 ≤ pStay K B χ r`). *(Also `pStay_ge_half_one_add_zero` and `pStay_pos_of_zero_pos` requiring only `0 < χ(0)`.)*
 2. **`pStay_reflect_symm`**: For symmetric `χ`, `pStay K B χ (Fin.rev r) = pStay K B χ r`.
-3. **`pStay_eq_stayProb_modQ`** (Wrap-around bridge): Assuming `B < K`, `2 ≤ p`, `q = K * p`: for any `x : ZMod (K * p)` and `e ∈ [-B, B]`, `roundFloor K p (x + e) = roundFloor K p x ↔ 0 ≤ (x.val % K : ℤ) + e ∧ (x.val % K : ℤ) + e < K` (and same for `roundNear` via `x + K/2`).
+3. **Rounding & Wrap-Around Bridges (`roundFloor_add_int_eq_iff`, `roundNear_add_int_eq_iff`, `roundShift_eq_roundFloor`, `roundShift_two_pow_sub_one_eq_roundNear`, `roundShift_add_int_eq_of_stay`, `pStay_eq_roundShift_stayProb`):**
+   - `roundShift` coincides with `roundFloor` at `c = 0` and `roundNear` at `c = 2 ^ (κ - 1)` (`1 ≤ κ ≤ k`).
+   - Under `κ < k`, `B < 2 ^ κ`, `pStay (2 ^ κ) B χ offset` equals the exact probability that adding `χ`-noise leaves `roundShift k κ c` unchanged.
 4. **`holder_rat_restricted`** (**Carbon Fixes L1 + L2!**): Pure-`ℚ` discrete Jensen (zero `ℝ`, zero `rpow`, zero division by `P(G)`!):
    For finite `Ω`, `P Q : Ω → ℚ` nonnegative, `P ≪ Q` on `G`, integer `2 ≤ α`, and any `E ⊆ G`:
    `(∑ x ∈ E, P x) ^ α ≤ (∑ x ∈ G, P x ^ α * (Q x)⁻¹ ^ (α - 1)) * (∑ x ∈ E, Q x) ^ (α - 1)`.
 5. **`search_mlwe_to_mlwr_prob_le`** (**Milestone Theorem B1** — directly pinned!):
-   For `n = 2 ^ r` (`r ≥ 1`), `q = 2 ^ k`, `K = 2 ^ κ`, `p = 2 ^ (k - κ)` (`1 ≤ κ < k`), symmetric `χ : NoisePMF B` with `2 * B ≤ K` (or `B < K ∧ 0 < χ.prob zero`), arbitrary `ψ : SecretPMF (2 ^ r) k ℓ`, integer `2 ≤ α`, arbitrary adversary `A`, and `roundAdv` (both floor and nearest rounding):
-   `(max 0 (advMLWR ψ A - pBad ψ)) ^ α ≤ (rhoAlpha K B α χ) ^ (2 ^ r * m) * (advMLWE ψ χ (roundAdv A)) ^ (α - 1)`.
-6. **`pBad_eq_two_pow_neg_of_even_half`** (**Carbon Prop R.1 Fix!**): For any product secret distribution whose single-coordinate even probability equals `1 / 2` (including every `CBD_η`, proved concretely for `CBD_1` and `CBD_4`!), `pBad ψ = (1 / 2 : ℚ) ^ (n * ℓ)` (which is `2 ^ (-768)` for Kopis-768, **NOT** `2 ^ (-771)`!).
-7. **`cbd1_optimal_minEntropy_ge_one`** (Path B1 Noise-Shape Optimality): For every `K ≥ 4`, integer `α ≥ 2`, and symmetric noise `χ` on `{-B..B}` with `2 * B ≤ K` and `∀ i, χ.prob i ≤ 1 / 2` (`H_∞(χ) ≥ 1`), `rhoAlpha K 1 α cbd1 ≤ rhoAlpha K B α χ`.
+   For `n = 2 ^ r`, `q = 2 ^ k`, `K = 2 ^ κ`, `p = 2 ^ (k - κ)` (`1 ≤ κ ≤ k`), symmetric `χ : NoisePMF B` with `∀ offset, 0 < pStay (2 ^ κ) B χ offset` (discharged by `2 * B ≤ 2 ^ κ` in `search_mlwe_to_mlwr_prob_le_of_two_mul_le`), arbitrary `ψ : SecretPMF (2 ^ r) k ℓ`, integer `2 ≤ α`, arbitrary deterministic adversary `A`, and `roundAdv` (both floor and nearest rounding):
+   `(max 0 (advMLWR ψ c A - pBad ψ)) ^ α ≤ (rhoAlpha K B α χ) ^ (2 ^ r * m) * (advMLWE ψ χ (roundAdv c A)) ^ (α - 1)`.
+6. **`pBad_eq_two_pow_neg_of_even_half`** (**Carbon Prop R.1 Fix!**): For any product secret distribution whose single-coordinate even probability equals `1 / 2` (including every `CBD_η`, proved concretely in `pBad_cbd1_eq` and `pBad_cbd4_eq`!), `pBad ψ = (1 / 2 : ℚ) ^ (n * ℓ)` (which is `2 ^ (-768)` for Kopis-768, **NOT** `2 ^ (-771)`!).
+7. **`cbd1_optimal_minEntropy_ge_one`** (Path B1 Noise-Shape Optimality): For every `K ≥ 4`, integer `α : ℕ`, and symmetric noise `χ` on `{-B..B}` with `2 * B ≤ K` and `∀ i, χ.prob i ≤ 1 / 2` (`H_∞(χ) ≥ 1`), `rhoAlpha K 1 α cbd1 ≤ rhoAlpha K B α χ` (global optimality `≤`; uniqueness is paper-only).
 8. **Concrete Deployed Capstones (pure `norm_num`, ZERO `native_decide`!):**
    - `rho4_cbd1_K8_eq`: `rhoAlpha 8 1 4 cbd1 = 145 / 108`.
-   - `kopis768_pk_search_mlwr_capstone`: Deployed literals (`n = 256, ℓ = 3, k = 13, κ = 3, m = 3, α = 4`, `CBD_1`), certifying `(rhoAlpha 8 1 4 cbd1) ^ 768 ≤ 2 ^ 109` (actually exact `145/108` bound: `279.5`b required Search-MLWE at `λ = 128`, with exact integer upper bound on `(145/108)^768 < 2^327`, since `(4/3)*128 + (1/3)*327 = 170.67 + 109 = 279.67`b — verified by `norm_num`!).
-   - `kopis_rank7_K8_search_mlwr_capstone` & `kopis_rank8_K8_search_mlwr_capstone`: Deployed literals for `ℓ = 7` (`N = 1792`, classical non-vacuous) and `ℓ = 8` (`N = 2048`, post-quantum non-vacuous).
+   - `kopis768_pk_search_mlwr_capstone`: Deployed literals (`n = 256, ℓ = 3, k = 13, κ = 3, m = 3, α = 4`, **`CBD_4` secret + `CBD_1` MLWE noise**), certifying `pBad = (1/2)^768`, `rhoAlpha 8 1 4 cbd1 = 145/108`, and `(max 0 (advMLWR - (1/2)^768))^4 ≤ 2^327 * advMLWE^3` via `(145/108)^256 ≤ 2^109` and `(145/108)^768 ≤ 2^327` (off-Lean arithmetic `(4/3)*128 + (1/3)*327 = 279.67`b / exact `279.5`b required Search-MLWE at `λ = 128`).
+   - `kopis_rank7_K8_search_mlwr_capstone` & `kopis_rank8_K8_search_mlwr_capstone`: Deployed literals (`CBD_4` secret + `CBD_1` MLWE noise) for `ℓ = 7` (`N = 1792`, `2^763`, classical non-vacuous) and `ℓ = 8` (`N = 2048`, `2^872`, post-quantum non-vacuous).
 
 ---
 
 ### 1.4 `MLWR/Barriers.lean` — Companion Single-Ring Barrier Theorems (Pure `ℚ`)
 
-**Locked Theorems (both directly pinned!):**
-1. **`single_ring_filter_renyi_lower_bound`** (**Neon Theorem 3 — Loophole-Free Generalized Single-Ring Lower Bound**):
-   For any sub-stochastic kernel `T : ZMod K^n → ZMod p^n → ℚ` (or single-ring acceptance filter `g : (Fin n → ZMod K) → ℚ` with `0 ≤ g b ≤ 1` and acceptance rate `c = finsetAvg univ g > 0`), integer `α ≥ 2`:
-   - Floor-rounding version: `(∑ r, (c / M_g r) ^ (α - 1)) / K^n ≥ c ^ (α - 1) * (rhoAlpha K B α χ) ^ n` (equivalently in multiplicative Rényi form: `Z_α(P_LWR ‖ Q_g) ≥ c ^ (α - 1) * Z_α(P_LWR ‖ Q_direct)`).
-   - Generalized stochastic-completion version (`Neon Theorem 3`): For *any* sub-stochastic kernel `T` with `∑_y T(b, y) = g(b) ≤ 1` and mean `c > 0`, there exists a full stochastic completion `P̃` (`∑_y P̃(b, y) = 1`) such that `Z_α(P_LWR ‖ Q_T) ≥ c ^ (α - 1) * Z_α(P_LWR ‖ Q_P̃)`.
-2. **`kronecker_tensorization_floor`** (**Carbon Theorem A.1**):
-   For any nonnegative joint filter `G : (Fin n → ZMod K) → ℚ` with mean `1`, integer `α ≥ 2`, and 1D optimal floor `Z_*` (`∀ g₁ : ZMod K → ℚ, mean g₁ = 1 → (∀ r, 0 < (W₁ g₁) r) → Z_* ≤ Z_α^{(1)}(g₁)`):
-   `Z_α^{(n)}(G) ≥ Z_* ^ n` (proved cleanly by induction on `n` via Carbon's 5-line conditioning/convexity decomposition, pure `ℚ`!).
-3. **`bin05_randomized_rounding_beats_floor_capstone`**: Concrete `norm_num` witness at `K = 8, α = 2` showing randomized boundary rounding `F*` on `Bin(0.5)` achieves `Z_2 = 13 / 12 < 9 / 8 = Z_2(floor)` (`c = 1`), formally certifying why Neon Theorem 3's stochastic-kernel completion is strictly necessary!
+**Modeling Side-Conditions:** Because rational division satisfies `0⁻¹ = 0`, all `filterZAlpha` / `kernelZAlphaShift` lower bounds carry explicit positivity preconditions (`0 < stayMass W₁ g r` / `0 < kernelStayMassShift W₁ T yStar r`, and `0 ≤ Zstar` in `kronecker_tensorization_floor`). For shift-equivariant `b mod K`-only kernels over `ZMod (K * p)` with `diam(supp(χ)) < K` (unique wrap per `(r, b)` collision), the wrap-aware target `yStar : (Fin n → Fin K) → (Fin n → Fin K) → Y` captures the exact wrap shift.
+
+**Locked Theorems (all directly pinned!):**
+1. **`single_ring_filter_renyi_lower_bound` & `single_ring_filter_rhoAlpha_lower_bound`** (**Neon Theorem 3 — Floor-Rounding Barrier & `rhoAlpha` Bridge**):
+   - Abstract matrix form: `(gridMean g) ^ (α - 1) * filterZAlpha W₁ α (fun _ => 1) ≤ filterZAlpha W₁ α g`.
+   - `NoisePMF` bridge (`noiseStayMatrix`, `filterZAlpha_noiseStayMatrix_one_eq_rhoAlpha_pow`): `(gridMean g) ^ (α - 1) * (rhoAlpha K B α χ) ^ n ≤ filterZAlpha (noiseStayMatrix K B χ) α g`.
+2. **`single_ring_kernel_renyi_lower_bound_shift` & `single_ring_kernel_renyi_lower_bound`** (**Neon Theorem 3 — Loophole-Free Generalized Stochastic Completion**):
+   For *any* sub-stochastic kernel `T` with `∑_y T(b, y) ≤ 1`, positive mean `c > 0`, and positive staying mass everywhere, the explicit computable completion `completeKernel T yFloor` (`∑_y P̃(b, y) = 1`) satisfies `c ^ (α - 1) * kernelZAlphaShift W₁ α (completeKernel T yFloor) yStar ≤ kernelZAlphaShift W₁ α T yStar`.
+3. **`kronecker_tensorization_floor` & `kronecker_tensorization_floor_bin05_K8`** (**Carbon Theorem A.1**):
+   For any nonnegative joint filter `G : (Fin n → Fin K) → ℚ` with sum `K ^ n` (mean `1`), positive staying mass everywhere, and 1D optimal floor `0 ≤ Z_*`, `Z_* ^ n ≤ filterZAlpha W₁ α G` (with concrete non-vacuity instantiation on doubly-stochastic `W_bin05_K8`, `α = 2`, `Z_* = 1`).
+4. **`bin05_randomized_rounding_beats_floor_capstone`**: Concrete `norm_num` witness at `K = 8, α = 2` showing zero-rejection randomized boundary rounding `T_rand` on `Bin(0.5)` achieves `Z_2 = 13 / 12 < 9 / 8 = Z_2(T_floor)` (`c = 1`), formally certifying why Neon Theorem 3's stochastic-kernel completion is strictly necessary!
 
 ---
 

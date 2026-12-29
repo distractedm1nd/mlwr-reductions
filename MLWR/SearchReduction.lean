@@ -21,8 +21,9 @@ public import Mathlib.Tactic.Ring
 # All-Rational Search-MLWE to Search-MLWR Reduction (Theorem B1)
 
 This module formalizes the pure-`ℚ` Search-MLWE to Search-MLWR reduction over power-of-two
-cyclotomic rings `Rq (2 ^ r) k` with natural-number Rényi exponents `α : ℕ` (`2 ≤ α`), avoiding
-`ℝ`, `rpow`, and `native_decide`.
+cyclotomic rings `Rq (2 ^ r) k` with natural-number Rényi exponents `α : ℕ` (`2 ≤ α`).
+Adversaries are modeled as deterministic total functions; bounds for randomized adversaries
+follow by averaging over coins using convexity of `u ↦ (max 0 (u - pBad)) ^ α`.
 
 ## Main definitions
 - `NoisePMF`: symmetric finite noise distribution on `{-B, …, B}`, indexed by `Fin (2 * B + 1)`.
@@ -33,13 +34,15 @@ cyclotomic rings `Rq (2 ^ r) k` with natural-number Rényi exponents `α : ℕ` 
 - `cbd1`, `cbd4`: centered binomial distributions with parameters `1` and `4`.
 - `SecretPMF`, `pBad`, `prodSecretPMF`, `noiseCoeffPMF`: secret distributions and exact
   bad-secret mass `Pr[s ∈ (2 R_q)^ℓ]`.
-- `roundShift`, `roundAdv`: plain computable shifted rounding and sample-preserving reduction
-  covering both floor (`c = 0`) and nearest (`c = 2 ^ (κ - 1)`) rounding.
+- `roundShift`, `roundAdv`: computable shifted rounding and sample-preserving reduction
+  covering both floor (`c = 0`) and nearest (`c = 2 ^ (κ - 1)`) rounding, bridged to
+  `ParityInvisibility.roundFloor` and `ParityInvisibility.roundNear`.
 - `advMLWR`, `advMLWE`: exact rational winning probabilities for Search-MLWR and Search-MLWE.
 
 ## Main results
-- `pStay_pos_of_two_mul_le`: whenever `0 < K` and `2 * B ≤ K`, every offset satisfies
-  `(1 + χ.prob ⟨B, _⟩) / 2 ≤ pStay K B χ r`, hence `0 < pStay K B χ r`.
+- `pStay_pos_of_two_mul_le`: whenever `2 * B ≤ K`, every offset satisfies
+  `(1 + χ.prob ⟨B, _⟩) / 2 ≤ pStay K B χ r`, hence `1 / 2 ≤ pStay K B χ r` and
+  `0 < pStay K B χ r`.
 - `pStay_pos_of_zero_pos`: whenever `χ(0) > 0`, every offset has `0 < pStay K B χ r`.
 - `pStay_reflect_symm`: reflection symmetry `pStay K B χ (Fin.rev r) = pStay K B χ r`.
 - `holder_rat_restricted`: unnormalized pure-`ℚ` discrete Hölder inequality on `E ⊆ G`, with zero
@@ -48,6 +51,9 @@ cyclotomic rings `Rq (2 ^ r) k` with natural-number Rényi exponents `α : ℕ` 
   `∀ i, χ.prob i ≤ 1 / 2`, `cbd1` minimizes `rhoAlpha`.
 - `pBad_eq_two_pow_neg_of_even_half`, `pBad_cbd1_eq`, `pBad_cbd4_eq`: exact bad-secret mass
   `(1 / 2) ^ (n * ℓ)` for product secrets with even probability `1 / 2` (including `CBD₁`, `CBD₄`).
+- `roundShift_eq_roundFloor`, `roundShift_two_pow_sub_one_eq_roundNear`,
+  `pStay_eq_roundShift_stayProb`: bridges linking `roundShift` and `pStay` to
+  `ParityInvisibility.roundFloor` and `ParityInvisibility.roundNear`.
 - `search_mlwe_to_mlwr_prob_le` and `search_mlwe_to_mlwr_prob_le_of_two_mul_le`: Theorem B1
   composing `holder_rat_restricted` with `parity_invisibility_rq_ideal`.
 - `rho4_cbd1_K8_eq` and `kopis768_pk_search_mlwr_capstone`,
@@ -180,13 +186,11 @@ lemma pStay_le_one (K B : ℕ) (χ : NoisePMF B) (r : Fin K) : pStay K B χ r �
           · exact χ.hnonneg i
     _ = 1 := χ.hsum
 
-/-- **Lower bound on stay probability.** Under `0 < K` and `2 * B ≤ K`, every offset `r : Fin K`
-keeps either the entire upper half `{0, …, B}` or the entire lower half `{-B, …, 0}` inside
+/-- Under `2 * B ≤ K`, every offset `r : Fin K` keeps either `{0, …, B}` or `{-B, …, 0}` inside
 `[0, K)`, yielding `(1 + χ(0)) / 2 ≤ pStay K B χ r`. -/
-theorem pStay_ge_half_one_add_zero {K B : ℕ} (χ : NoisePMF B) (hK : 0 < K) (hB : 2 * B ≤ K)
+theorem pStay_ge_half_one_add_zero {K B : ℕ} (χ : NoisePMF B) (hB : 2 * B ≤ K)
     (r : Fin K) :
     (1 + χ.prob ⟨B, by omega⟩) / 2 ≤ pStay K B χ r := by
-  let _ := hK
   by_cases hupper : r.val + B < K
   · -- Upper half `{0, …, B}` stays inside `[0, K)`.
     rw [← noise_upper_half_sum χ]
@@ -214,12 +218,13 @@ theorem pStay_ge_half_one_add_zero {K B : ℕ} (χ : NoisePMF B) (hK : 0 < K) (h
     · exact χ.hnonneg i
     · exact le_rfl
 
-/-- **Stay-probability positivity under `2 * B ≤ K`.** Whenever `0 < K` and `2 * B ≤ K`, every
-intra-bin offset has `1 / 2 ≤ pStay K B χ r`, hence `0 < pStay K B χ r`. -/
-theorem pStay_pos_of_two_mul_le {K B : ℕ} (χ : NoisePMF B) (hK : 0 < K) (hB : 2 * B ≤ K)
+/-- **Stay-probability positivity under `2 * B ≤ K`.** Whenever `2 * B ≤ K`, every intra-bin
+offset satisfies `(1 + χ(0)) / 2 ≤ pStay K B χ r` (in particular `1 / 2 ≤ pStay K B χ r`) and
+`0 < pStay K B χ r`. -/
+theorem pStay_pos_of_two_mul_le {K B : ℕ} (χ : NoisePMF B) (hB : 2 * B ≤ K)
     (r : Fin K) :
     (1 + χ.prob ⟨B, by omega⟩) / 2 ≤ pStay K B χ r ∧ 0 < pStay K B χ r := by
-  have hge := pStay_ge_half_one_add_zero χ hK hB r
+  have hge := pStay_ge_half_one_add_zero χ hB r
   have h0 : 0 ≤ χ.prob ⟨B, by omega⟩ := χ.hnonneg ⟨B, by omega⟩
   exact ⟨hge, by linarith⟩
 
@@ -266,9 +271,7 @@ def rhoAlpha (K B α : ℕ) (χ : NoisePMF B) : ℚ :=
   (∑ r : Fin K, (pStay K B χ r)⁻¹ ^ (α - 1)) / (K : ℚ)
 
 /-- Tangent-line lower bound for integer powers on nonnegative rationals: for `0 ≤ u`, `0 ≤ v`,
-and `1 ≤ α`, `u ^ α + α * u ^ (α - 1) * (v - u) ≤ v ^ α`.
-Derived from Bernoulli's inequality `one_add_mul_le_pow` over `ℚ` with zero `Mathlib.Analysis`
-dependency. -/
+and `1 ≤ α`, `u ^ α + α * u ^ (α - 1) * (v - u) ≤ v ^ α`. -/
 private lemma pow_tangent_le {u v : ℚ} (hu : 0 ≤ u) (hv : 0 ≤ v) {α : ℕ} (hα : 1 ≤ α) :
     u ^ α + (α : ℚ) * u ^ (α - 1) * (v - u) ≤ v ^ α := by
   rcases eq_or_lt_of_le hu with rfl | hupos
@@ -307,7 +310,7 @@ private lemma pow_tangent_le {u v : ℚ} (hu : 0 ≤ u) (hv : 0 ≤ v) {α : ℕ
 /-- **Pure-`ℚ` restricted discrete Hölder inequality.** For nonnegative `P, Q : Ω → ℚ`,
 `E ⊆ G`, absolute continuity `Q x = 0 → P x = 0` on `G`, and integer `2 ≤ α`,
 `(∑ x ∈ E, P x) ^ α ≤ (∑ x ∈ G, P x ^ α * (Q x)⁻¹ ^ (α - 1)) * (∑ x ∈ E, Q x) ^ (α - 1)`.
-Proved directly from `pow_tangent_le` so no `ℝ`, `rpow`, or division by `∑ x ∈ G, P x` appears. -/
+Unnormalized on `G` so zero mass `∑ x ∈ G, P x = 0` requires no division. -/
 theorem holder_rat_restricted {Ω : Type*} (P Q : Ω → ℚ) (G E : Finset Ω)
     (hP : ∀ x ∈ G, 0 ≤ P x) (hQ : ∀ x ∈ G, 0 ≤ Q x) (hEG : E ⊆ G)
     (hac : ∀ x ∈ G, Q x = 0 → P x = 0) {α : ℕ} (hα : 2 ≤ α) :
@@ -500,14 +503,13 @@ lemma rhoAlpha_cbd1_eq {K α : ℕ} (hK : 2 ≤ K) :
 `2 * B ≤ K` and `∀ i, χ.prob i ≤ 1 / 2`, `cbd1` minimizes `rhoAlpha K B α χ`.
 Every interior offset satisfies `pStay χ r ≤ 1 = pStay cbd1 r`, while both boundary offsets satisfy
 `pStay χ r = (1 + χ(0)) / 2 ≤ 3 / 4 = pStay cbd1 r`. -/
-theorem cbd1_optimal_minEntropy_ge_one {K B α : ℕ} (hK : 4 ≤ K) (hα : 2 ≤ α)
+theorem cbd1_optimal_minEntropy_ge_one {K B α : ℕ} (hK : 4 ≤ K)
     (χ : NoisePMF B) (hB : 2 * B ≤ K) (hHinf : ∀ i, χ.prob i ≤ 1 / 2) :
     rhoAlpha K 1 α cbd1 ≤ rhoAlpha K B α χ := by
-  let _ := hα
   unfold rhoAlpha
   have hKpos : (0 : ℚ) < K := by positivity
   refine div_le_div_of_nonneg_right (Finset.sum_le_sum fun r _ => ?_) hKpos.le
-  have hpos : 0 < pStay K B χ r := (pStay_pos_of_two_mul_le χ (by omega) hB r).2
+  have hpos : 0 < pStay K B χ r := (pStay_pos_of_two_mul_le χ hB r).2
   have hle : pStay K B χ r ≤ pStay K 1 cbd1 r := by
     rw [pStay_cbd1_val (by omega) r]
     split_ifs with hb
@@ -619,10 +621,12 @@ noncomputable def prodSecretPMF (n k ℓ : ℕ) [NeZero n] (μ : ZMod (2 ^ k) �
     let e : (Fin ℓ → Rq n k) ≃ (Fin ℓ → Fin n → ZMod (2 ^ k)) :=
       Equiv.piCongrRight fun _ => (coeffEquiv n k (NeZero.pos n)).toEquiv
     have hrew :
-        (∑ s : Fin ℓ → Rq n k, ∏ j : Fin ℓ, ∏ i : Fin n, μ (coeffEquiv n k (NeZero.pos n) (s j) i)) =
+        (∑ s : Fin ℓ → Rq n k,
+          ∏ j : Fin ℓ, ∏ i : Fin n, μ (coeffEquiv n k (NeZero.pos n) (s j) i)) =
         ∑ v : Fin ℓ → Fin n → ZMod (2 ^ k), ∏ j : Fin ℓ, ∏ i : Fin n, μ (v j i) :=
       Equiv.sum_comp e (fun v => ∏ j : Fin ℓ, ∏ i : Fin n, μ (v j i))
-    rw [hrew, ← Fintype.prod_sum (fun (_ : Fin ℓ) (u : Fin n → ZMod (2 ^ k)) => ∏ i : Fin n, μ (u i))]
+    rw [hrew, ← Fintype.prod_sum
+      (fun (_ : Fin ℓ) (u : Fin n → ZMod (2 ^ k)) => ∏ i : Fin n, μ (u i))]
     have hinner : (∑ u : Fin n → ZMod (2 ^ k), ∏ i : Fin n, μ (u i)) = 1 := by
       rw [← Fintype.prod_sum (fun (_ : Fin n) (x : ZMod (2 ^ k)) => μ x)]
       simp [hsum]
@@ -846,7 +850,23 @@ lemma roundShift_eq_roundFloor (k κ : ℕ) (hκ : κ ≤ k) (c z : ZMod (2 ^ k)
     exact ZMod.val_natCast_of_lt hlt
   rw [hval]
 
-/-- **No-carry rounding preservation.** If adding signed integer `e` keeps the intra-bin offset
+/-- Bridge relating `roundShift` at shift `c = 2 ^ (κ - 1)` to `ParityInvisibility.roundNear`
+for `1 ≤ κ ≤ k`. -/
+lemma roundShift_two_pow_sub_one_eq_roundNear (k κ : ℕ) (hκ1 : 1 ≤ κ) (hκk : κ ≤ k)
+    (z : ZMod (2 ^ k)) :
+    roundShift k κ ((2 ^ (κ - 1) : ℕ) : ZMod (2 ^ k)) z =
+      roundNear (2 ^ κ) (2 ^ (k - κ))
+        (ZMod.castHom (dvd_of_eq (by rw [← pow_add, Nat.add_sub_cancel' hκk]))
+          (ZMod (2 ^ κ * 2 ^ (k - κ))) z) := by
+  rw [roundShift_eq_roundFloor k κ hκk]
+  unfold roundNear
+  have hhalf : 2 ^ κ / 2 = 2 ^ (κ - 1) := by
+    have hpow : 2 ^ κ = 2 ^ (κ - 1) * 2 := by
+      rw [← pow_succ, Nat.sub_add_cancel hκ1]
+    rw [hpow, Nat.mul_div_cancel _ (by decide)]
+  rw [hhalf, map_add, map_natCast]
+
+/-- No-carry rounding preservation: if adding signed integer `e` keeps the intra-bin offset
 `(z + c).val % 2 ^ κ` inside `[0, 2 ^ κ)`, then `roundShift k κ c (z + e) = roundShift k κ c z`. -/
 lemma roundShift_add_int_eq_of_stay {k κ : ℕ} (hκ : κ ≤ k) (c z : ZMod (2 ^ k)) (e : ℤ)
     (hlo : 0 ≤ ((z + c).val % 2 ^ κ : ℤ) + e)
@@ -907,7 +927,7 @@ lemma roundShift_add_int_eq_of_stay {k κ : ℕ} (hκ : κ ≤ k) (c z : ZMod (2
 
 /-- Sample-preserving Search-MLWR to Search-MLWE reduction: given an MLWR adversary `A`,
 rounds every noisy MLWE sample via `roundShift k κ c` and invokes `A`.
-Defined as a plain computable function (no `noncomputable`, no `Classical`). -/
+Defined as a plain computable function. -/
 def roundAdv (n k κ ℓ m : ℕ) (c : ZMod (2 ^ k))
     (A : (Fin m → (Fin ℓ → Rq n k) × (Fin n → ZMod (2 ^ (k - κ)))) → (Fin ℓ → Rq n k)) :
     (Fin m → (Fin ℓ → Rq n k) × (Fin n → ZMod (2 ^ k))) → (Fin ℓ → Rq n k) :=
@@ -947,6 +967,59 @@ lemma castHom_pow_val {k κ : ℕ} (hκ : κ ≤ k) (z : ZMod (2 ^ k)) :
   have hz : z = (z.val : ZMod (2 ^ k)) := (ZMod.natCast_zmod_val z).symm
   conv_lhs => rw [hz, map_natCast, ZMod.val_natCast]
 
+/-- Exact probability bridge relating `pStay` to `roundShift` invariance over `ZMod (2 ^ k)`
+whenever `κ < k` and `B < 2 ^ κ`. -/
+theorem pStay_eq_roundShift_stayProb {k κ B : ℕ} (hκk : κ < k)
+    (hB : B < 2 ^ κ) (χ : NoisePMF B) (c z : ZMod (2 ^ k)) :
+    pStay (2 ^ κ) B χ
+        (zmodToFin (ZMod.castHom (Nat.pow_dvd_pow 2 hκk.le) (ZMod (2 ^ κ)) (z + c))) =
+      ∑ i : Fin (2 * B + 1),
+        if roundShift k κ c (z + ((noiseToInt i : ℤ) : ZMod (2 ^ k))) = roundShift k κ c z
+        then χ.prob i else 0 := by
+  have hKpos : 0 < 2 ^ κ := pow_pos (by omega) κ
+  have hp2 : 2 ≤ 2 ^ (k - κ) := by
+    have h1 : 1 ≤ k - κ := by omega
+    calc 2 = 2 ^ 1 := by norm_num
+      _ ≤ 2 ^ (k - κ) := Nat.pow_le_pow_right (by omega) h1
+  have heq : 2 ^ κ * 2 ^ (k - κ) = 2 ^ k := by rw [← pow_add, Nat.add_sub_cancel' hκk.le]
+  let φ : ZMod (2 ^ k) →+* ZMod (2 ^ κ * 2 ^ (k - κ)) :=
+    ZMod.castHom (dvd_of_eq heq) (ZMod (2 ^ κ * 2 ^ (k - κ)))
+  have hφ_val : (φ (z + c)).val = (z + c).val := by
+    have hlt : (z + c).val < 2 ^ κ * 2 ^ (k - κ) := by rw [heq]; exact (z + c).val_lt
+    conv_lhs => rw [← ZMod.natCast_zmod_val (z + c), map_natCast]
+    exact ZMod.val_natCast_of_lt hlt
+  have h_off :
+      (zmodToFin (ZMod.castHom (Nat.pow_dvd_pow 2 hκk.le) (ZMod (2 ^ κ)) (z + c))).val =
+        (φ (z + c)).val % 2 ^ κ := by
+    rw [hφ_val]
+    exact castHom_pow_val hκk.le (z + c)
+  unfold pStay
+  refine Finset.sum_congr rfl fun i _ => ?_
+  have he_abs : |noiseToInt i| < ((2 ^ κ : ℕ) : ℤ) := by
+    unfold noiseToInt
+    have hi : (i.val : ℤ) < 2 * (B : ℤ) + 1 := by exact_mod_cast i.isLt
+    have hBz : (B : ℤ) < ((2 ^ κ : ℕ) : ℤ) := by exact_mod_cast hB
+    rw [abs_lt]
+    omega
+  have hshift_eq :
+      roundShift k κ c (z + ((noiseToInt i : ℤ) : ZMod (2 ^ k))) =
+        roundFloor (2 ^ κ) (2 ^ (k - κ))
+          (φ (z + c) + ((noiseToInt i : ℤ) : ZMod (2 ^ κ * 2 ^ (k - κ)))) := by
+    rw [roundShift_eq_roundFloor k κ hκk.le]
+    have hadd : z + ((noiseToInt i : ℤ) : ZMod (2 ^ k)) + c =
+        (z + c) + ((noiseToInt i : ℤ) : ZMod (2 ^ k)) := by ring
+    rw [hadd, map_add, map_intCast]
+  have hiff :
+      (roundShift k κ c (z + ((noiseToInt i : ℤ) : ZMod (2 ^ k))) = roundShift k κ c z) ↔
+        (0 ≤ ((zmodToFin (ZMod.castHom (Nat.pow_dvd_pow 2 hκk.le) (ZMod (2 ^ κ)) (z + c))).val : ℤ)
+            + noiseToInt i ∧
+         ((zmodToFin (ZMod.castHom (Nat.pow_dvd_pow 2 hκk.le) (ZMod (2 ^ κ)) (z + c))).val : ℤ)
+            + noiseToInt i < ((2 ^ κ : ℕ) : ℤ)) := by
+    rw [hshift_eq, roundShift_eq_roundFloor k κ hκk.le,
+      roundFloor_add_int_eq_iff hKpos hp2 (φ (z + c)) (noiseToInt i) he_abs, h_off,
+      Int.natCast_emod]
+  simp only [hiff]
+
 section ProbDefs
 
 open scoped Classical
@@ -971,7 +1044,8 @@ noncomputable def advMLWR (n k κ ℓ m : ℕ) [NeZero n] (ψ : SecretPMF n k �
     (A : (Fin m → (Fin ℓ → Rq n k) × (Fin n → ZMod (2 ^ (k - κ)))) → (Fin ℓ → Rq n k)) : ℚ :=
   ∑ s : Fin ℓ → Rq n k, ψ.prob s *
     ((∑ a : Fin m → Fin ℓ → Rq n k,
-        if A (fun t => (a t, fun i => roundShift k κ c (innerCoeff n k ℓ (NeZero.pos n) (a t) s i))) = s
+        if A (fun t => (a t, fun i =>
+            roundShift k κ c (innerCoeff n k ℓ (NeZero.pos n) (a t) s i))) = s
         then (1 : ℚ) else 0) /
       (Fintype.card (Fin m → Fin ℓ → Rq n k) : ℚ))
 
@@ -983,7 +1057,8 @@ noncomputable def advMLWE (n k ℓ m B : ℕ) [NeZero n] (ψ : SecretPMF n k ℓ
     ((∑ a : Fin m → Fin ℓ → Rq n k, ∑ e : Fin m → Fin n → Fin (2 * B + 1),
         noiseVecProb χ e *
           if Badv (fun t => (a t, fun i =>
-            innerCoeff n k ℓ (NeZero.pos n) (a t) s i + ((noiseToInt (e t i) : ℤ) : ZMod (2 ^ k)))) = s
+            innerCoeff n k ℓ (NeZero.pos n) (a t) s i +
+              ((noiseToInt (e t i) : ℤ) : ZMod (2 ^ k)))) = s
           then (1 : ℚ) else 0) /
       (Fintype.card (Fin m → Fin ℓ → Rq n k) : ℚ))
 
@@ -1045,14 +1120,13 @@ private lemma sum_noiseVecProb_stay {n m K B : ℕ} (χ : NoisePMF B)
   rfl
 
 /-- **All-rational Search-MLWE to Search-MLWR reduction (Theorem B1).** Over any power-of-two
-cyclotomic ring `Rq (2 ^ r) k` (`1 ≤ r`, `1 ≤ κ ≤ k`), symmetric noise `χ : NoisePMF B` with
-positive stay probability at every offset mod `2 ^ κ`, arbitrary secret distribution `ψ`, integer
-`2 ≤ α`, arbitrary adversary `A`, and rounding shift `c` (covering both floor and nearest
-rounding):
+cyclotomic ring `Rq (2 ^ r) k` (`1 ≤ κ ≤ k`), symmetric noise `χ : NoisePMF B` with positive stay
+probability at every offset mod `2 ^ κ`, arbitrary secret distribution `ψ`, integer `2 ≤ α`,
+arbitrary adversary `A`, and rounding shift `c` (covering both floor and nearest rounding):
 `(max 0 (advMLWR - pBad)) ^ α ≤ rhoAlpha ^ (2 ^ r * m) * (advMLWE (roundAdv c A)) ^ (α - 1)`.
 Stepped through via `holder_rat_restricted` and `parity_invisibility_rq_ideal` in the body. -/
 theorem search_mlwe_to_mlwr_prob_le {r k κ ℓ m B α : ℕ}
-    (hr : 1 ≤ r) (hκ1 : 1 ≤ κ) (hκk : κ ≤ k) (hα : 2 ≤ α)
+    (hκ1 : 1 ≤ κ) (hκk : κ ≤ k) (hα : 2 ≤ α)
     (ψ : SecretPMF (2 ^ r) k ℓ) (χ : NoisePMF B)
     (hpos : ∀ offset : Fin (2 ^ κ), 0 < pStay (2 ^ κ) B χ offset)
     (c : ZMod (2 ^ k))
@@ -1198,7 +1272,8 @@ theorem search_mlwe_to_mlwr_prob_le {r k κ ℓ m B α : ℕ}
         · rw [ite_eq_left hst]
           have hround_eq :
               roundAdv n k κ ℓ m c A (fun t => (a t, fun i =>
-                innerCoeff n k ℓ hn (a t) s i + ((noiseToInt (e t i) : ℤ) : ZMod (2 ^ k)))) = s := by
+                innerCoeff n k ℓ hn (a t) s i +
+                  ((noiseToInt (e t i) : ℤ) : ZMod (2 ^ k)))) = s := by
             unfold roundAdv
             have hsamples :
                 (fun t => (a t, fun i => roundShift k κ c
@@ -1282,7 +1357,8 @@ theorem search_mlwe_to_mlwr_prob_le {r k κ ℓ m B α : ℕ}
     · rw [Function.update_of_ne hji]
   have hF_avg : (∑ v : Fin n → ZMod K, F v) / ((K : ℚ) ^ n) = (rhoAlpha K B α χ) ^ n := by
     unfold F rhoAlpha
-    rw [← Fintype.prod_sum (fun (_ : Fin n) (z : ZMod K) => (pStay K B χ (zmodToFin z))⁻¹ ^ (α - 1)),
+    rw [← Fintype.prod_sum
+      (fun (_ : Fin n) (z : ZMod K) => (pStay K B χ (zmodToFin z))⁻¹ ^ (α - 1)),
       Finset.prod_const, Finset.card_univ, Fintype.card_fin, ← div_pow]
     congr 2
     let ez : ZMod K ≃ Fin K :=
@@ -1295,7 +1371,8 @@ theorem search_mlwe_to_mlwr_prob_le {r k κ ℓ m B α : ℕ}
       ∑ ω ∈ G, P ω ^ α * (Q ω)⁻¹ ^ (α - 1) ≤ (rhoAlpha K B α χ) ^ (2 ^ r * m) := by
     have hterm_eq : ∀ ω : Ω,
         P ω ^ α * (Q ω)⁻¹ ^ (α - 1) =
-        ψ.prob ω.1 * ((∏ t : Fin m, F (fun i => castK (innerCoeff n k ℓ hn (ω.2 t) ω.1 i) + cK i)) / M) := by
+        ψ.prob ω.1 *
+          ((∏ t : Fin m, F (fun i => castK (innerCoeff n k ℓ hn (ω.2 t) ω.1 i) + cK i)) / M) := by
       intro ω
       have hspos : 0 < stayProd ω.1 ω.2 := hstay_pos ω.1 ω.2
       have hprod_inv :
@@ -1318,12 +1395,14 @@ theorem search_mlwe_to_mlwr_prob_le {r k κ ℓ m B α : ℕ}
               (∏ t : Fin m, F (fun i => castK (innerCoeff n k ℓ hn (ω.2 t) ω.1 i) + cK i))
             = (ψ.prob ω.1 / M) *
               ((ψ.prob ω.1 / M) ^ (α - 1) * ((ψ.prob ω.1 / M) ^ (α - 1))⁻¹) *
-              (∏ t : Fin m, F (fun i => castK (innerCoeff n k ℓ hn (ω.2 t) ω.1 i) + cK i)) := by ring
+              (∏ t : Fin m,
+                F (fun i => castK (innerCoeff n k ℓ hn (ω.2 t) ω.1 i) + cK i)) := by ring
           _ = (ψ.prob ω.1 / M) * 1 *
               (∏ t : Fin m, F (fun i => castK (innerCoeff n k ℓ hn (ω.2 t) ω.1 i) + cK i)) := by
                 rw [hcancel]
           _ = ψ.prob ω.1 *
-              ((∏ t : Fin m, F (fun i => castK (innerCoeff n k ℓ hn (ω.2 t) ω.1 i) + cK i)) / M) := by
+              ((∏ t : Fin m,
+                F (fun i => castK (innerCoeff n k ℓ hn (ω.2 t) ω.1 i) + cK i)) / M) := by
                 ring
     have hsum_rew :
         ∑ ω ∈ G, P ω ^ α * (Q ω)⁻¹ ^ (α - 1) =
@@ -1352,7 +1431,7 @@ theorem search_mlwe_to_mlwr_prob_le {r k κ ℓ m B α : ℕ}
         congr 1
         rw [avg_pi_prod m (fun a0 : Fin ℓ → Rq n k =>
           F (fun i => castK (innerCoeff n k ℓ hn a0 s i) + cK i))]
-        have hpar := parity_invisibility_rq_ideal hr hκ1 hκk s hg F hF_inv cK
+        have hpar := parity_invisibility_rq_ideal hκ1 hκk s hg F hF_inv cK
         have hpar' :
             (∑ a0 : Fin ℓ → Rq n k, F (fun i => castK (innerCoeff n k ℓ hn a0 s i) + cK i)) /
               (Fintype.card (Fin ℓ → Rq n k) : ℚ) =
@@ -1379,7 +1458,8 @@ theorem search_mlwe_to_mlwr_prob_le {r k κ ℓ m B α : ℕ}
     div_nonneg (Finset.sum_nonneg fun offset _ =>
       pow_nonneg (inv_nonneg.mpr (pStay_nonneg K B χ offset)) (α - 1)) hKpos.le
   have hQ_sum_nn : 0 ≤ ∑ ω ∈ E, Q ω :=
-    Finset.sum_nonneg fun ω _ => mul_nonneg (div_nonneg (ψ.hnonneg ω.1) hMpos.le) (hstay_pos ω.1 ω.2).le
+    Finset.sum_nonneg fun ω _ =>
+      mul_nonneg (div_nonneg (ψ.hnonneg ω.1) hMpos.le) (hstay_pos ω.1 ω.2).le
   calc (max 0 (advMLWR n k κ ℓ m ψ c A - pBad n k ℓ ψ)) ^ α
       ≤ (∑ ω ∈ E, P ω) ^ α := pow_le_pow_left₀ (le_max_left _ _) hP_lb α
     _ ≤ (∑ ω ∈ G, P ω ^ α * (Q ω)⁻¹ ^ (α - 1)) * (∑ ω ∈ E, Q ω) ^ (α - 1) := hholder
@@ -1388,18 +1468,18 @@ theorem search_mlwe_to_mlwr_prob_le {r k κ ℓ m B α : ℕ}
         mul_le_mul hG_ub (pow_le_pow_left₀ hQ_sum_nn hQ_ub (α - 1))
           (pow_nonneg hQ_sum_nn _) (pow_nonneg hrho_nn _)
 
-/-- **Theorem B1 specialized to `2 * B ≤ 2 ^ κ`.** Discharges stay-probability positivity directly
-from `pStay_pos_of_two_mul_le`. -/
+/-- `search_mlwe_to_mlwr_prob_le` specialized to `2 * B ≤ 2 ^ κ`, discharging stay-probability
+positivity directly from `pStay_pos_of_two_mul_le`. -/
 theorem search_mlwe_to_mlwr_prob_le_of_two_mul_le {r k κ ℓ m B α : ℕ}
-    (hr : 1 ≤ r) (hκ1 : 1 ≤ κ) (hκk : κ ≤ k) (hB : 2 * B ≤ 2 ^ κ) (hα : 2 ≤ α)
+    (hκ1 : 1 ≤ κ) (hκk : κ ≤ k) (hB : 2 * B ≤ 2 ^ κ) (hα : 2 ≤ α)
     (ψ : SecretPMF (2 ^ r) k ℓ) (χ : NoisePMF B) (c : ZMod (2 ^ k))
     (A : (Fin m → (Fin ℓ → Rq (2 ^ r) k) × (Fin (2 ^ r) → ZMod (2 ^ (k - κ)))) →
       (Fin ℓ → Rq (2 ^ r) k)) :
     (max 0 (advMLWR (2 ^ r) k κ ℓ m ψ c A - pBad (2 ^ r) k ℓ ψ)) ^ α ≤
       (rhoAlpha (2 ^ κ) B α χ) ^ (2 ^ r * m) *
         (advMLWE (2 ^ r) k ℓ m B ψ χ (roundAdv (2 ^ r) k κ ℓ m c A)) ^ (α - 1) :=
-  search_mlwe_to_mlwr_prob_le hr hκ1 hκk hα ψ χ
-    (fun offset => (pStay_pos_of_two_mul_le χ (pow_pos (by omega) κ) hB offset).2) c A
+  search_mlwe_to_mlwr_prob_le hκ1 hκk hα ψ χ
+    (fun offset => (pStay_pos_of_two_mul_le χ hB offset).2) c A
 
 /-- Nonnegativity of `advMLWE`. -/
 lemma advMLWE_nonneg {n k ℓ m B : ℕ} [NeZero n] (ψ : SecretPMF n k ℓ) (χ : NoisePMF B)
@@ -1428,7 +1508,7 @@ theorem kopis768_pk_search_mlwr_capstone (c : ZMod (2 ^ 13))
   refine ⟨hbad, rho4_cbd1_K8_eq, ?_⟩
   have hred := search_mlwe_to_mlwr_prob_le_of_two_mul_le (r := 8) (k := 13) (κ := 3)
     (ℓ := 3) (m := 3) (B := 1) (α := 4)
-    (by omega) (by omega) (by omega) (by omega) (by omega) ψ cbd1 c A
+    (by omega) (by omega) (by omega) (by omega) ψ cbd1 c A
   change (max 0 (advMLWR 256 13 3 3 3 ψ c A - pBad 256 13 3 ψ)) ^ 4 ≤
     (rhoAlpha 8 1 4 cbd1) ^ 768 *
       (advMLWE 256 13 3 3 1 ψ cbd1 (roundAdv 256 13 3 3 3 c A)) ^ 3 at hred
@@ -1453,7 +1533,7 @@ theorem kopis_rank7_K8_search_mlwr_capstone (c : ZMod (2 ^ 13))
   refine ⟨hbad, rho4_cbd1_K8_eq, ?_⟩
   have hred := search_mlwe_to_mlwr_prob_le_of_two_mul_le (r := 8) (k := 13) (κ := 3)
     (ℓ := 7) (m := 7) (B := 1) (α := 4)
-    (by omega) (by omega) (by omega) (by omega) (by omega) ψ cbd1 c A
+    (by omega) (by omega) (by omega) (by omega) ψ cbd1 c A
   change (max 0 (advMLWR 256 13 3 7 7 ψ c A - pBad 256 13 7 ψ)) ^ 4 ≤
     (rhoAlpha 8 1 4 cbd1) ^ 1792 *
       (advMLWE 256 13 7 7 1 ψ cbd1 (roundAdv 256 13 3 7 7 c A)) ^ 3 at hred
@@ -1478,7 +1558,7 @@ theorem kopis_rank8_K8_search_mlwr_capstone (c : ZMod (2 ^ 13))
   refine ⟨hbad, rho4_cbd1_K8_eq, ?_⟩
   have hred := search_mlwe_to_mlwr_prob_le_of_two_mul_le (r := 8) (k := 13) (κ := 3)
     (ℓ := 8) (m := 8) (B := 1) (α := 4)
-    (by omega) (by omega) (by omega) (by omega) (by omega) ψ cbd1 c A
+    (by omega) (by omega) (by omega) (by omega) ψ cbd1 c A
   change (max 0 (advMLWR 256 13 3 8 8 ψ c A - pBad 256 13 8 ψ)) ^ 4 ≤
     (rhoAlpha 8 1 4 cbd1) ^ 2048 *
       (advMLWE 256 13 8 8 1 ψ cbd1 (roundAdv 256 13 3 8 8 c A)) ^ 3 at hred

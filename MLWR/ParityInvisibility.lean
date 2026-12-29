@@ -614,7 +614,8 @@ theorem parity_invisibility_general {K n : ℕ} [NeZero K] (hEven : 2 ∣ K)
       _ = (Fintype.card (Fin n → ZMod 2) : ℚ) * ((parityFiber (n := n) hEven 0).card : ℚ) := by
             simp [Finset.sum_const, nsmul_eq_mul]
   have hc_mem : c ∈ S := by
-    refine Finset.mem_image.mpr ⟨0, Finset.mem_filter.mpr ⟨Finset.mem_univ 0, J.zero_mem⟩, add_zero c⟩
+    refine Finset.mem_image.mpr
+      ⟨0, Finset.mem_filter.mpr ⟨Finset.mem_univ 0, J.zero_mem⟩, add_zero c⟩
   have hE_ne : (E.card : ℚ) ≠ 0 := by
     have : 0 < E.card := Finset.card_pos.mpr ⟨parityVec hEven c, Finset.mem_image_of_mem _ hc_mem⟩
     exact_mod_cast this.ne'
@@ -688,7 +689,7 @@ coordinate outside `(2)`), `1 ≤ κ ≤ k`, any `CoordReflectInvariant` functio
 of `F` applied to the shifted mod-`2 ^ κ` coordinates of `∑ j, a j * s j` equals the uniform
 average of `F` over all of `Fin (2 ^ r) → ZMod (2 ^ κ)`. -/
 theorem parity_invisibility_rq_ideal {r k ℓ κ : ℕ}
-    (hr : 1 ≤ r) (hκ1 : 1 ≤ κ) (hκk : κ ≤ k)
+    (hκ1 : 1 ≤ κ) (hκk : κ ≤ k)
     (s : Fin ℓ → Rq (2 ^ r) k) (hgood : isGoodSecret (2 ^ r) k ℓ s)
     (F : (Fin (2 ^ r) → ZMod (2 ^ κ)) → ℚ)
     (hF : CoordReflectInvariant (2 ^ κ) (2 ^ r) F)
@@ -726,7 +727,7 @@ theorem parity_invisibility_rq_ideal {r k ℓ κ : ℕ}
   have hTwo : ∀ v : Fin (2 ^ r) → ZMod (2 ^ κ), (fun i => 2 * v i) ∈ φ.range := by
     rw [hrange_eq]
     exact modK_ideal_contains_two hn hκk (secretIdeal (2 ^ r) k ℓ s)
-      (two_mem_secretIdeal_of_isGoodSecret r k ℓ hr hk s hgood)
+      (two_mem_secretIdeal_of_isGoodSecret r k ℓ hk s hgood)
   -- Push the uniform average forward onto `φ.range`, then shift by `c`.
   have hpush := inner_prod_pushforward_uniform φ (fun v => F (v + c))
   have himg_eq : Finset.univ.image φ = Finset.univ.filter (· ∈ φ.range) := by

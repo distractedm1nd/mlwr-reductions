@@ -1,5 +1,6 @@
 module
 
+public import MLWR.SearchReduction
 public import Mathlib.Algebra.BigOperators.Field
 public import Mathlib.Algebra.BigOperators.Fin
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
@@ -17,16 +18,16 @@ public import Mathlib.Tactic.Ring
 /-!
 # Single-Ring Rényi Barriers and Kronecker Tensorization
 
-Standalone, pure-`ℚ` lower bounds showing the limits of per-ring acceptance filters and
-randomized rounding kernels against a fixed finite 1D stay-matrix `W₁ : Fin K → Fin K → ℚ`.
-This module has no dependency on `Power2Ring`, `ParityInvisibility`, or `SearchReduction`.
+Pure-`ℚ` lower bounds showing the limits of per-ring acceptance filters and randomized rounding
+kernels against a fixed finite 1D stay-matrix `W₁ : Fin K → Fin K → ℚ`, together with the bridge
+instantiating `W₁` to `noiseStayMatrix K B χ` and `SearchReduction.rhoAlpha`.
 
 ## Main definitions and results
 
 - `kroneckerMatrix`, `gridMean`, `stayMass`, `filterZAlpha` — the `n`-dimensional Kronecker
   stay-matrix, uniform grid mean, staying mass, and integer-order Rényi-`α` partition sum.
 - `single_ring_filter_renyi_lower_bound` — floor-rounding single-ring barrier for bounded
-  filters `0 ≤ g ≤ 1`.
+  filters `g ≤ 1`.
 - `kernelAccept`, `kernelAcceptMean`, `completeKernel`, `kernelStayMassShift`,
   `kernelZAlphaShift`, `kernelStayMass`, `kernelZAlpha` — sub-stochastic rounding kernels and
   their explicit computable stochastic completion.
@@ -36,12 +37,17 @@ This module has no dependency on `Power2Ring`, `ParityInvisibility`, or `SearchR
   mean-`1` filter to the `n`-th power of a 1D floor `Zstar`.
 - `bin05_randomized_rounding_beats_floor_capstone` — concrete `K = 8, α = 2` witness on
   `Bin(0.5)` where zero-rejection randomized boundary rounding achieves `13 / 12 < 9 / 8`.
+- `noiseStayMatrix`, `filterZAlpha_noiseStayMatrix_one_eq_rhoAlpha_pow`,
+  `single_ring_filter_rhoAlpha_lower_bound`, `kronecker_tensorization_floor_bin05_K8` — bridge
+  instantiating `filterZAlpha` at `SearchReduction.rhoAlpha` and certifying a concrete
+  Kronecker floor on `W_bin05_K8`.
 
 ## Modeling note
 
-Shift-equivariant kernels over `ZMod (K * p)` distinguish residue collisions that arise with
-different bin wraps (for `Bin(0.5)` at `K = 8`, residue `0` arises both from `r = 0, e = 0`
-with wrap `0` and from `r = 7, e = 1` with wrap `+1`). `kernelStayMassShift` and
+Shift-equivariant kernels depending only on `b mod K` over `ZMod (K * p)` distinguish residue
+collisions that arise with different bin wraps whenever `diam(supp(χ)) < K` (at most one
+`e ∈ supp(χ)` maps `r` to `b` mod `K`; for `Bin(0.5)` at `K = 8`, residue `0` arises from
+`r = 0, e = 0` with wrap `0` and from `r = 7, e = 1` with wrap `+1`). `kernelStayMassShift` and
 `kernelZAlphaShift` therefore take `yStar : (Fin n → Fin K) → (Fin n → Fin K) → Y`, while
 `kernelStayMass` and `kernelZAlpha` specialize `yStar` to depend only on `b`.
 -/
@@ -104,13 +110,13 @@ theorem stayMass_mono {K n : ℕ} {W₁ : Fin K → Fin K → ℚ}
   Finset.sum_le_sum fun b _ =>
     mul_le_mul_of_nonneg_left (hgh b) (kroneckerMatrix_nonneg hW r b)
 
-/-- **Floor-rounding single-ring barrier.** For any acceptance filter `0 ≤ g ≤ 1` with positive
-mean and positive staying mass everywhere, and any integer `α ≥ 2`, filtering cannot improve
-`filterZAlpha` beyond the factor `(gridMean g) ^ (α - 1)`. -/
+/-- **Floor-rounding single-ring barrier.** For any acceptance filter `g ≤ 1` with positive
+mean and positive staying mass everywhere, filtering cannot improve `filterZAlpha` beyond the
+factor `(gridMean g) ^ (α - 1)`. -/
 theorem single_ring_filter_renyi_lower_bound {K n : ℕ} (W₁ : Fin K → Fin K → ℚ)
-    (hW : ∀ r b, 0 ≤ W₁ r b) (α : ℕ) (_hα : 2 ≤ α)
+    (hW : ∀ r b, 0 ≤ W₁ r b) (α : ℕ)
     (g : (Fin n → Fin K) → ℚ)
-    (_hg_nonneg : ∀ b, 0 ≤ g b) (hg_le_one : ∀ b, g b ≤ 1)
+    (hg_le_one : ∀ b, g b ≤ 1)
     (hmean : 0 < gridMean g)
     (hpos : ∀ r, 0 < stayMass W₁ g r) :
     (gridMean g) ^ (α - 1) * filterZAlpha W₁ α (fun _ : Fin n → Fin K => 1) ≤
@@ -236,11 +242,10 @@ kernelZAlphaShift W₁ α T yStar`. -/
 theorem single_ring_kernel_renyi_lower_bound_shift {K n : ℕ} {Y : Type*}
     [Fintype Y] [DecidableEq Y]
     (W₁ : Fin K → Fin K → ℚ) (hW : ∀ r b, 0 ≤ W₁ r b)
-    (α : ℕ) (_hα : 2 ≤ α)
+    (α : ℕ)
     (yStar : (Fin n → Fin K) → (Fin n → Fin K) → Y)
     (yFloor : (Fin n → Fin K) → Y)
     (T : (Fin n → Fin K) → Y → ℚ)
-    (_hT_nonneg : ∀ b y, 0 ≤ T b y)
     (hT_le_one : ∀ b, ∑ y : Y, T b y ≤ 1)
     (hmean : 0 < kernelAcceptMean T)
     (hpos : ∀ r, 0 < kernelStayMassShift W₁ T yStar r) :
@@ -279,24 +284,22 @@ theorem single_ring_kernel_renyi_lower_bound_shift {K n : ℕ} {Y : Type*}
   have hscaled := mul_le_mul_of_nonneg_left hpow_le (pow_nonneg (le_of_lt hmean) (α - 1))
   simpa [div_eq_mul_inv, mul_pow] using hscaled
 
-/-- **Generalized single-ring lower bound.** Specialization of
-`single_ring_kernel_renyi_lower_bound_shift` to a target map `yStar : (Fin n → Fin K) → Y`
-depending only on `b`. -/
+/-- Specialization of `single_ring_kernel_renyi_lower_bound_shift` to a target map
+`yStar : (Fin n → Fin K) → Y` depending only on `b`. -/
 theorem single_ring_kernel_renyi_lower_bound {K n : ℕ} {Y : Type*}
     [Fintype Y] [DecidableEq Y]
     (W₁ : Fin K → Fin K → ℚ) (hW : ∀ r b, 0 ≤ W₁ r b)
-    (α : ℕ) (hα : 2 ≤ α)
+    (α : ℕ)
     (yStar yFloor : (Fin n → Fin K) → Y)
     (T : (Fin n → Fin K) → Y → ℚ)
-    (hT_nonneg : ∀ b y, 0 ≤ T b y)
     (hT_le_one : ∀ b, ∑ y : Y, T b y ≤ 1)
     (hmean : 0 < kernelAcceptMean T)
     (hpos : ∀ r, 0 < kernelStayMass W₁ T yStar r) :
     (kernelAcceptMean T) ^ (α - 1) *
         kernelZAlpha W₁ α (completeKernel T yFloor) yStar ≤
       kernelZAlpha W₁ α T yStar :=
-  single_ring_kernel_renyi_lower_bound_shift W₁ hW α hα (fun _ b => yStar b) yFloor T
-    hT_nonneg hT_le_one hmean hpos
+  single_ring_kernel_renyi_lower_bound_shift W₁ hW α (fun _ b => yStar b) yFloor T
+    hT_le_one hmean hpos
 
 /-! ## Kronecker tensorization floor -/
 
@@ -320,7 +323,7 @@ every nonnegative `n`-D joint filter `G` of sum `K ^ n` with positive staying ma
 `Zstar ^ n ≤ filterZAlpha W₁ α G`. -/
 theorem kronecker_tensorization_floor {K : ℕ} (hK : 0 < K)
     (W₁ : Fin K → Fin K → ℚ) (hW : ∀ r b, 0 ≤ W₁ r b)
-    (α : ℕ) (_hα : 2 ≤ α) (Zstar : ℚ) (hZstar : 0 ≤ Zstar)
+    (α : ℕ) (Zstar : ℚ) (hZstar : 0 ≤ Zstar)
     (h1d : ∀ g₁ : Fin K → ℚ, (∀ b, 0 ≤ g₁ b) → (∑ b, g₁ b) = (K : ℚ) →
       (∀ r, 0 < ∑ b, W₁ r b * g₁ b) →
       Zstar ≤ (∑ r : Fin K, (∑ b : Fin K, W₁ r b * g₁ b)⁻¹ ^ (α - 1)) / (K : ℚ))
@@ -579,5 +582,126 @@ theorem bin05_randomized_rounding_beats_floor_capstone :
   refine ⟨hnonneg, hsum, hmean_rand, hz_floor, hz_rand, ?_⟩
   rw [hz_rand, hz_floor]
   norm_num
+
+/-! ## Bridge to `SearchReduction.rhoAlpha` and concrete Kronecker instantiation -/
+
+/-- Exact 1D no-carry stay-transition matrix for a symmetric noise law `χ : NoisePMF B`: entry
+`(r, b)` is the probability that adding noise from `χ` moves intra-bin offset `r` to `b`
+without crossing a bin boundary. -/
+def noiseStayMatrix (K B : ℕ) (χ : NoisePMF B) (r b : Fin K) : ℚ :=
+  ∑ i : Fin (2 * B + 1), if (r.val : ℤ) + noiseToInt i = (b.val : ℤ) then χ.prob i else 0
+
+/-- Every entry of `noiseStayMatrix` is nonnegative. -/
+lemma noiseStayMatrix_nonneg (K B : ℕ) (χ : NoisePMF B) (r b : Fin K) :
+    0 ≤ noiseStayMatrix K B χ r b := by
+  refine Finset.sum_nonneg fun i _ => ?_
+  split_ifs
+  · exact χ.hnonneg i
+  · exact le_rfl
+
+/-- Row `r` of `noiseStayMatrix K B χ` sums to `pStay K B χ r`. -/
+theorem sum_noiseStayMatrix_eq_pStay (K B : ℕ) (χ : NoisePMF B) (r : Fin K) :
+    ∑ b : Fin K, noiseStayMatrix K B χ r b = pStay K B χ r := by
+  unfold noiseStayMatrix pStay
+  rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  by_cases h : 0 ≤ (r.val : ℤ) + noiseToInt i ∧ (r.val : ℤ) + noiseToInt i < (K : ℤ)
+  · rw [ite_eq_left h]
+    let b0 : Fin K := ⟨((r.val : ℤ) + noiseToInt i).toNat, by omega⟩
+    rw [Finset.sum_eq_single b0]
+    · have hb0 : (b0.val : ℤ) = (r.val : ℤ) + noiseToInt i := Int.toNat_of_nonneg h.1
+      simp [hb0]
+    · intro b _ hne
+      have hneq : (r.val : ℤ) + noiseToInt i ≠ (b.val : ℤ) := by
+        intro heq
+        apply hne
+        apply Fin.ext
+        dsimp [b0]
+        omega
+      simp [hneq]
+    · intro hmem
+      exact absurd (Finset.mem_univ b0) hmem
+  · rw [ite_eq_right h]
+    refine Finset.sum_eq_zero fun b _ => ?_
+    have hb : 0 ≤ (b.val : ℤ) ∧ (b.val : ℤ) < (K : ℤ) := by
+      have := b.isLt
+      omega
+    have hneq : (r.val : ℤ) + noiseToInt i ≠ (b.val : ℤ) := by omega
+    simp [hneq]
+
+/-- Evaluating `filterZAlpha` at the constant-`1` filter over `noiseStayMatrix K B χ` reproduces
+`(rhoAlpha K B α χ) ^ n`. -/
+theorem filterZAlpha_noiseStayMatrix_one_eq_rhoAlpha_pow (K B α n : ℕ) (hK : 0 < K)
+    (χ : NoisePMF B) :
+    filterZAlpha (noiseStayMatrix K B χ) α (fun _ : Fin n → Fin K => 1) =
+      (rhoAlpha K B α χ) ^ n := by
+  have hKpos : (0 : ℚ) < K := Nat.cast_pos.mpr hK
+  have hKn_ne : ((K : ℚ) ^ n) ≠ 0 := pow_ne_zero n hKpos.ne'
+  have hstay : ∀ r : Fin n → Fin K,
+      stayMass (noiseStayMatrix K B χ) (fun _ => 1) r = ∏ i : Fin n, pStay K B χ (r i) := by
+    intro r
+    unfold stayMass kroneckerMatrix
+    simp only [mul_one]
+    rw [← Fintype.prod_sum (fun (i : Fin n) (b : Fin K) => noiseStayMatrix K B χ (r i) b)]
+    refine Finset.prod_congr rfl fun i _ => sum_noiseStayMatrix_eq_pStay K B χ (r i)
+  unfold filterZAlpha rhoAlpha
+  rw [gridMean_const_one hKn_ne]
+  have hterm : ∀ r : Fin n → Fin K,
+      (1 / stayMass (noiseStayMatrix K B χ) (fun _ => 1) r) ^ (α - 1) =
+        ∏ i : Fin n, (pStay K B χ (r i))⁻¹ ^ (α - 1) := by
+    intro r
+    rw [hstay r, one_div, ← Finset.prod_inv_distrib, ← Finset.prod_pow]
+  simp_rw [hterm]
+  rw [← Fintype.prod_sum (fun (_ : Fin n) (r : Fin K) => (pStay K B χ r)⁻¹ ^ (α - 1)),
+    Finset.prod_const, Finset.card_univ, Fintype.card_fin, div_pow]
+
+/-- **Floor-rounding single-ring barrier instantiated at `rhoAlpha`.** For any acceptance filter
+`g ≤ 1` with positive mean and positive staying mass everywhere under `noiseStayMatrix K B χ`,
+`(gridMean g) ^ (α - 1) * (rhoAlpha K B α χ) ^ n ≤ filterZAlpha (noiseStayMatrix K B χ) α g`. -/
+theorem single_ring_filter_rhoAlpha_lower_bound {K B α n : ℕ} (hK : 0 < K) (χ : NoisePMF B)
+    (g : (Fin n → Fin K) → ℚ) (hg_le_one : ∀ b, g b ≤ 1)
+    (hmean : 0 < gridMean g)
+    (hpos : ∀ r, 0 < stayMass (noiseStayMatrix K B χ) g r) :
+    (gridMean g) ^ (α - 1) * (rhoAlpha K B α χ) ^ n ≤
+      filterZAlpha (noiseStayMatrix K B χ) α g := by
+  rw [← filterZAlpha_noiseStayMatrix_one_eq_rhoAlpha_pow K B α n hK χ]
+  exact single_ring_filter_renyi_lower_bound (noiseStayMatrix K B χ)
+    (noiseStayMatrix_nonneg K B χ) α g hg_le_one hmean hpos
+
+/-- Concrete non-vacuous instantiation of `kronecker_tensorization_floor`: because `W_bin05_K8`
+is doubly stochastic, every nonnegative `n`-D mean-`1` filter `G` with positive staying mass
+satisfies `1 ≤ filterZAlpha W_bin05_K8 2 G`. -/
+theorem kronecker_tensorization_floor_bin05_K8 (n : ℕ) (G : (Fin n → Fin 8) → ℚ)
+    (hG_nonneg : ∀ b, 0 ≤ G b) (hG_sum : ∑ b, G b = (8 : ℚ) ^ n)
+    (hG_pos : ∀ r, 0 < stayMass W_bin05_K8 G r) :
+    (1 : ℚ) ≤ filterZAlpha W_bin05_K8 2 G := by
+  have hW_nn : ∀ r b : Fin 8, 0 ≤ W_bin05_K8 r b := fun r b => by
+    unfold W_bin05_K8
+    split_ifs <;> norm_num
+  have h1 := kronecker_tensorization_floor (K := 8) (by decide) W_bin05_K8 hW_nn 2 1
+    (by norm_num) ?_ n G hG_nonneg hG_sum hG_pos
+  · simpa using h1
+  · intro g₁ _ hsum hpos
+    have hcol : ∀ b : Fin 8, ∑ r : Fin 8, W_bin05_K8 r b = 1 := fun b => by
+      fin_cases b <;> simp [Fin.sum_univ_eight, W_bin05_K8] <;> norm_num
+    have htot : ∑ r : Fin 8, (∑ b : Fin 8, W_bin05_K8 r b * g₁ b) = 8 := by
+      rw [Finset.sum_comm]
+      calc ∑ b : Fin 8, ∑ r : Fin 8, W_bin05_K8 r b * g₁ b
+          = ∑ b : Fin 8, (∑ r : Fin 8, W_bin05_K8 r b) * g₁ b :=
+              Finset.sum_congr rfl fun b _ => (Finset.sum_mul _ _ _).symm
+        _ = ∑ b : Fin 8, g₁ b := by simp_rw [hcol, one_mul]
+        _ = 8 := hsum
+    have hh := holder_rat_restricted
+      (fun _ : Fin 8 => (1 : ℚ))
+      (fun r : Fin 8 => ∑ b : Fin 8, W_bin05_K8 r b * g₁ b)
+      Finset.univ Finset.univ
+      (fun _ _ => by norm_num)
+      (fun r _ => (hpos r).le)
+      (Finset.Subset.refl _)
+      (fun r _ h0 => absurd h0 (hpos r).ne')
+      (by decide : 2 ≤ 2)
+    simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, mul_one,
+      one_pow, one_mul, htot] at hh
+    linarith
 
 end MLWR

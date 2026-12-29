@@ -1,0 +1,65 @@
+"""Exact-rational cross-checks for every deployed literal constant in Phase 2 Lean 4 proofs."""
+
+from fractions import Fraction
+from math import comb
+
+
+def _p_stay_cbd1(K: int, r: int) -> Fraction:
+    probs = {-1: Fraction(1, 4), 0: Fraction(1, 2), 1: Fraction(1, 4)}
+    return sum(p for e, p in probs.items() if 0 <= r + e < K)
+
+
+def test_rho4_cbd1_k8_and_power_bounds_exact_and_sharp():
+    K = 8
+    rho4 = sum(_p_stay_cbd1(K, r) ** (-3) for r in range(K)) / K
+    assert rho4 == Fraction(145, 108)
+
+    # Exact Lean upper bounds (exp, lean_upper_bits, exact_floor_bits).
+    # Note: 47, 21, 256, 768 are 1-bit sharp; 1792 = 7*256 and 2048 = 8*256 inherit
+    # 7*0.194 = 1.36b and 8*0.194 = 1.56b slack from the (145/108)^256 <= 2^109 step.
+    bounds = [
+        (47, 20, 19),
+        (21, 9, 8),
+        (256, 109, 108),
+        (768, 327, 326),
+        (1792, 763, 761),
+        (2048, 872, 870),
+    ]
+    for exp, upper_bits, lower_bits in bounds:
+        assert rho4**exp <= Fraction(2**upper_bits)
+        assert rho4**exp > Fraction(2**lower_bits)
+
+
+def test_bin05_k8_randomized_rounding_vs_floor_exact():
+    # Floor rounding on Bin(0.5) at K = 8: stay mass = 1/2 at r = 7, 1 elsewhere.
+    stay_floor = [Fraction(1, 2) if r == 7 else Fraction(1) for r in range(8)]
+    z2_floor = sum(m ** (-1) for m in stay_floor) / 8
+    assert z2_floor == Fraction(9, 8)
+
+    # Randomized boundary rounding: split b = 0 50/50 between shift 0 and shift -1.
+    stay_rand = [Fraction(3, 4) if r in (0, 7) else Fraction(1) for r in range(8)]
+    z2_rand = sum(m ** (-1) for m in stay_rand) / 8
+    assert z2_rand == Fraction(13, 12)
+    assert z2_rand < z2_floor
+
+
+def test_cbd4_even_mass_and_kopis_pbad_exact():
+    even_mass = sum(
+        Fraction(comb(8, i), 256) for i in range(9) if (i - 4) % 2 == 0
+    )
+    assert even_mass == Fraction(1, 2)
+    for ell in (3, 7, 8):
+        assert even_mass ** (256 * ell) == Fraction(1, 2) ** (256 * ell)
+
+
+def test_roundshift_equals_roundnear_exhaustive_kopis():
+    # Exhaustive check over all 2^13 = 8192 residues of ZMod 8192:
+    # roundShift 13 3 4 z == roundNear 8 1024 z.
+    q = 2**13
+    K = 2**3
+    p = 2**10
+    for z in range(q):
+        round_shift = ((z + 4) % q) // K
+        round_near = ((z + K // 2) % (K * p)) // K
+        assert round_shift == round_near
+        assert 0 <= round_shift < p

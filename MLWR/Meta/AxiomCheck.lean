@@ -226,8 +226,9 @@ The leading comparison is **strict**, and the strictness is load-bearing. A decl
 macro expansion inherits the macro *invocation site* as its declaration range, so a macro emitting
 both an `axiom` named like an auxiliary and a theorem using it gives the two identical ranges —
 which satisfies a non-strict test automatically, laundering an arbitrary axiom (up to `False`) past
-the census as a compiler-trust certificate. `MLWR.Meta.Tests.AxiomCheck.MacroForged` pins the
-rejection. A genuine auxiliary is always emitted by elaborating syntax *within* the owner's
+the census as a compiler-trust certificate. `scripts/check_meta_negative_tests.sh` exercises the
+census rejection paths in this repository. A genuine auxiliary is always emitted by elaborating
+syntax *within* the owner's
 declaration — a tactic in its proof body, or an auto-param inside a structure instance — so in both
 shapes its start is strictly after the owner's first token. -/
 def rangeStartsInside (outer inner : DeclarationRange) : Bool :=
@@ -329,8 +330,8 @@ walk collapses back to following the term the axiom states.
 
 Plain `opaque` is deliberately not reported. Its compiled body *is* its declared body, so it cannot
 make a certificate disagree with the source; and the sealed-subtype idiom
-(`opaque h : {x // x = source} := ⟨source, rfl⟩`, whose acceptance
-`MLWR.Meta.Tests.NativeSurface` pins) keeps the value kernel-recoverable through the type. That
+(`opaque h : {x // x = source} := ⟨source, rfl⟩`) keeps the value kernel-recoverable through the
+type. That
 this check leaves a plain `opaque` alone is not a licence to use one: whether it belongs in the
 library is a review question. An `opaque` that *is* body-substituted carries `@[implemented_by]`
 and is caught by the sweep above. -/
@@ -397,7 +398,7 @@ def checkNativeEvaluatedSurface (n : Ident) (axs : Array Name) : CommandElabM Un
 
 The flag is a `+` immediately followed by a keyword, not the single atom `"+native"`. A single
 atom would be a reserved token in every file that imports these commands, and `decide +native`
-would no longer parse there. `MLWR.Meta.Tests.AxiomCheck.FlagTokens` pins that it does. -/
+would no longer parse there. -/
 syntax nativeFlag := "+" noWs &"native" "(" ident,+ ")"
 
 /-- The `+choice` flag of `assert_computable`, spelled as `nativeFlag` is and for the same
@@ -432,8 +433,7 @@ Any other axiom (including `sorryAx`) is still rejected, as is a stale or incomp
 
 Independently of the axiom budget, the entry fails if `foo` or any censused-scope declaration
 carries a compiled-body override (`checkCompiledBodyDisclosure`), or if a permitted certificate
-evaluated a `partial` declaration (`checkNativeEvaluatedSurface`);
-`MLWR.Meta.Tests.NativeSurface` pins the latter.
+evaluated a `partial` declaration (`checkNativeEvaluatedSurface`).
 -/
 elab "assert_axioms " n:ident native:(nativeFlag)? : command => do
   let name ← liftCoreM <| realizeGlobalConstNoOverloadWithInfo n
@@ -474,12 +474,12 @@ inhabit its result type by bare self-reference (`unsafe def r : Break := r`) whi
 nothing. The kernel does refuse to let a safe declaration depend on an unsafe one, which confines
 the forgery to a reduction no safe proof consumes; that is exactly the shape of a deliverable
 endpoint reduction, which is why the assertion checks safety itself rather than leaning on the
-kernel. `MLWR.Meta.Tests.AxiomCheck.ComputableSafety` pins the rejection.
+kernel. See `scripts/check_meta_negative_tests.sh` for live rejection checks.
 
 "Genuinely computed" is a claim about the *compiled* body, which none of the checks above can see,
 so the assertion additionally rejects a definition whose compiled body is substituted and any
 censused-scope declaration that substitutes one (`checkNoCompiledBodyOverride`,
-`checkCompiledBodyDisclosure`); `MLWR.Meta.Tests.CompiledOverride` pins both rejections.
+`checkCompiledBodyDisclosure`).
 -/
 elab "assert_computable " n:ident choice:(choiceFlag)? native:(nativeFlag)? : command => do
   let name ← liftCoreM <| realizeGlobalConstNoOverloadWithInfo n

@@ -115,8 +115,8 @@ noncomputable def coeffEquiv (n k : ℕ) (hn : 0 < n) :
       map_smul' := fun _ _ => funext fun _ => Subsingleton.elim _ _ }
   | k + 1 =>
     let hmonic : (Polynomial.X ^ n + 1 : Polynomial (ZMod (2 ^ (k + 1)))).Monic := by
-      simpa using
-        Polynomial.monic_X_pow_add_C (R := ZMod (2 ^ (k + 1))) (a := (1 : ZMod (2 ^ (k + 1)))) hn.ne'
+      simpa using Polynomial.monic_X_pow_add_C
+        (R := ZMod (2 ^ (k + 1))) (a := (1 : ZMod (2 ^ (k + 1)))) hn.ne'
     let hdeg : (Polynomial.X ^ n + 1 : Polynomial (ZMod (2 ^ (k + 1)))).natDegree = n := by
       have : Nontrivial (ZMod (2 ^ (k + 1))) := nontrivial_zmod_two_pow (Nat.succ_pos k)
       simp
@@ -149,8 +149,8 @@ theorem coeffEquiv_symm_apply (n k : ℕ) (hn : 0 < n) (c : Fin n → ZMod (2 ^ 
   | succ k =>
     -- Unfold `coeffEquiv` and rewrite the power-basis elements as powers of `root`.
     have hmonic : (Polynomial.X ^ n + 1 : Polynomial (ZMod (2 ^ (k + 1)))).Monic := by
-      simpa using
-        Polynomial.monic_X_pow_add_C (R := ZMod (2 ^ (k + 1))) (a := (1 : ZMod (2 ^ (k + 1)))) hn.ne'
+      simpa using Polynomial.monic_X_pow_add_C
+        (R := ZMod (2 ^ (k + 1))) (a := (1 : ZMod (2 ^ (k + 1)))) hn.ne'
     have hdeg : (Polynomial.X ^ n + 1 : Polynomial (ZMod (2 ^ (k + 1)))).natDegree = n := by
       have : Nontrivial (ZMod (2 ^ (k + 1))) := nontrivial_zmod_two_pow (Nat.succ_pos k)
       simp
@@ -164,11 +164,10 @@ theorem coeffEquiv_symm_apply (n k : ℕ) (hn : 0 < n) (c : Fin n → ZMod (2 ^ 
     rfl
 
 /-- Mapping a basis power `x^i` (`i < n`) through `coeffEquiv` yields the `i`-th indicator. -/
-theorem coeffEquiv_root_pow (n k : ℕ) (hn : 0 < n) (hk : 1 ≤ k) (i j : Fin n) :
+theorem coeffEquiv_root_pow (n k : ℕ) (hn : 0 < n) (i j : Fin n) :
     coeffEquiv n k hn
         ((AdjoinRoot.root (Polynomial.X ^ n + 1 : Polynomial (ZMod (2 ^ k)))) ^ (i : ℕ)) j =
       if j = i then 1 else 0 := by
-  have _ := hk
   have heq :
       (AdjoinRoot.root (Polynomial.X ^ n + 1 : Polynomial (ZMod (2 ^ k)))) ^ (i : ℕ) =
       (coeffEquiv n k hn).symm (Pi.single i 1) := by
@@ -182,12 +181,11 @@ theorem coeffEquiv_root_pow (n k : ℕ) (hn : 0 < n) (hk : 1 ≤ k) (i j : Fin n
   simp [Pi.single_apply]
 
 /-- For a polynomial of degree strictly below `n`, `coeffEquiv` reads off its raw coefficients. -/
-theorem coeffEquiv_mk_eq_coeff (n k : ℕ) (hn : 0 < n) (hk : 1 ≤ k)
+theorem coeffEquiv_mk_eq_coeff (n k : ℕ) (hn : 0 < n)
     (p : Polynomial (ZMod (2 ^ k))) (hp : p.natDegree < n) (i : Fin n) :
     coeffEquiv n k hn
         (AdjoinRoot.mk (Polynomial.X ^ n + 1 : Polynomial (ZMod (2 ^ k))) p) i =
       p.coeff i := by
-  have _ := hk
   have hsum : AdjoinRoot.mk (Polynomial.X ^ n + 1 : Polynomial (ZMod (2 ^ k))) p =
       (coeffEquiv n k hn).symm (fun j => p.coeff j) := by
     rw [coeffEquiv_symm_apply]
@@ -214,7 +212,7 @@ theorem coeffEquiv_mk_eq_coeff (n k : ℕ) (hn : 0 < n) (hk : 1 ≤ k)
   rw [hsum, LinearEquiv.apply_symm_apply]
 
 /-- A scalar `a : ZMod (2 ^ k)` sits in coordinate `0` under `coeffEquiv`. -/
-theorem coeffEquiv_algebraMap (n k : ℕ) (hn : 0 < n) (hk : 1 ≤ k)
+theorem coeffEquiv_algebraMap (n k : ℕ) (hn : 0 < n)
     (a : ZMod (2 ^ k)) (i : Fin n) :
     coeffEquiv n k hn (algebraMap (ZMod (2 ^ k)) (Rq n k) a) i =
       if (i : ℕ) = 0 then a else 0 := by
@@ -223,7 +221,7 @@ theorem coeffEquiv_algebraMap (n k : ℕ) (hn : 0 < n) (hk : 1 ≤ k)
     exact hn
   change coeffEquiv n k hn
       (AdjoinRoot.mk (Polynomial.X ^ n + 1 : Polynomial (ZMod (2 ^ k))) (Polynomial.C a)) i = _
-  rw [coeffEquiv_mk_eq_coeff n k hn hk (Polynomial.C a) hdeg i, Polynomial.coeff_C]
+  rw [coeffEquiv_mk_eq_coeff n k hn (Polynomial.C a) hdeg i, Polynomial.coeff_C]
 
 /-- Multiplication by `2` acts coordinatewise under `coeffEquiv`. -/
 theorem coeffEquiv_two_mul (n k : ℕ) (hn : 0 < n) (f : Rq n k) (i : Fin n) :
@@ -392,11 +390,10 @@ private lemma exists_X_sub_one_pow_eq_two_mul_odd (r k : ℕ) (hk : 1 ≤ k) :
     rw [hmod0, sub_zero] at hmap
     simpa [u, map_ofNat] using hmap
 
-/-- In `Rq (2 ^ r) k` (`1 ≤ r`, `1 ≤ k`), `2` lies in the principal ideal `(x - 1)`. -/
-theorem two_mem_span_X_sub_one (r k : ℕ) (hr : 1 ≤ r) (hk : 1 ≤ k) :
-    (2 : Rq (2 ^ r) k) ∈
-      Ideal.span {AdjoinRoot.root (Polynomial.X ^ (2 ^ r) + 1 : Polynomial (ZMod (2 ^ k))) - 1} := by
-  have _ := hk
+/-- In `Rq (2 ^ r) k`, `2` lies in the principal ideal `(x - 1)`. -/
+theorem two_mem_span_X_sub_one (r k : ℕ) :
+    (2 : Rq (2 ^ r) k) ∈ Ideal.span
+      {AdjoinRoot.root (Polynomial.X ^ (2 ^ r) + 1 : Polynomial (ZMod (2 ^ k))) - 1} := by
   set π : Rq (2 ^ r) k :=
     AdjoinRoot.root (Polynomial.X ^ (2 ^ r) + 1 : Polynomial (ZMod (2 ^ k))) - 1
   obtain ⟨H, hQ, hHeval⟩ := exists_poly_X_sub_one_pow_sub_modulus r
@@ -432,14 +429,12 @@ theorem two_mem_span_X_sub_one (r k : ℕ) (hr : 1 ≤ r) (hk : 1 ≤ k) :
         = 2 * (π * φ K) - 2 * (π * φ K - 1) := by ring
       _ = 2 * (π * φ K) - π ^ (2 ^ r) := by rw [← hphi_eq]
       _ = π * (2 * φ K - π ^ (2 ^ r - 1)) := by rw [mul_sub, hpow]; ring
-  have _ := hr
   exact Ideal.mem_span_singleton.mpr ⟨2 * φ K - π ^ (2 ^ r - 1), htwo_eq⟩
 
-/-- The kernel of `epsHom` over `Rq (2 ^ r) k` (`1 ≤ r`, `1 ≤ k`) is the principal ideal
-`(x - 1)`. -/
-theorem ker_epsHom_eq_span_X_sub_one (r k : ℕ) (hr : 1 ≤ r) (hk : 1 ≤ k) :
-    RingHom.ker (epsHom (2 ^ r) k hk) =
-      Ideal.span {AdjoinRoot.root (Polynomial.X ^ (2 ^ r) + 1 : Polynomial (ZMod (2 ^ k))) - 1} := by
+/-- The kernel of `epsHom` over `Rq (2 ^ r) k` (`1 ≤ k`) is the principal ideal `(x - 1)`. -/
+theorem ker_epsHom_eq_span_X_sub_one (r k : ℕ) (hk : 1 ≤ k) :
+    RingHom.ker (epsHom (2 ^ r) k hk) = Ideal.span
+      {AdjoinRoot.root (Polynomial.X ^ (2 ^ r) + 1 : Polynomial (ZMod (2 ^ k))) - 1} := by
   set π : Rq (2 ^ r) k :=
     AdjoinRoot.root (Polynomial.X ^ (2 ^ r) + 1 : Polynomial (ZMod (2 ^ k))) - 1
   ext f
@@ -462,7 +457,7 @@ theorem ker_epsHom_eq_span_X_sub_one (r k : ℕ) (hr : 1 ≤ r) (hk : 1 ≤ k) :
     obtain ⟨b, hb⟩ := (zmod_two_pow_dvd_two_iff hk (p.eval 1)).mpr hf
     have hconst_mem : algebraMap (ZMod (2 ^ k)) (Rq (2 ^ r) k) (p.eval 1) ∈ Ideal.span {π} := by
       rw [hb, map_mul, map_ofNat]
-      exact Ideal.mul_mem_right _ _ (two_mem_span_X_sub_one r k hr hk)
+      exact Ideal.mul_mem_right _ _ (two_mem_span_X_sub_one r k)
     rw [hf_split]
     exact Ideal.add_mem _ (Ideal.mul_mem_right _ _ (Ideal.subset_span rfl)) hconst_mem
   · intro hf
@@ -489,9 +484,9 @@ private lemma isNilpotent_piElem (r k : ℕ) (hk : 1 ≤ k) :
     rw [h0, map_zero]
   rw [htwo_pow, zero_mul]
 
-/-- **Unit characterization.** In `Rq (2 ^ r) k` (`1 ≤ r`, `1 ≤ k`), an element is a unit if and
-only if its augmentation `epsHom` equals `1`. -/
-theorem isUnit_iff_epsHom_eq_one (r k : ℕ) (hr : 1 ≤ r) (hk : 1 ≤ k) (f : Rq (2 ^ r) k) :
+/-- **Unit characterization.** In `Rq (2 ^ r) k` (`1 ≤ k`), an element is a unit if and only if
+its augmentation `epsHom` equals `1`. -/
+theorem isUnit_iff_epsHom_eq_one (r k : ℕ) (hk : 1 ≤ k) (f : Rq (2 ^ r) k) :
     IsUnit f ↔ epsHom (2 ^ r) k hk f = 1 := by
   constructor
   · intro hf
@@ -503,7 +498,7 @@ theorem isUnit_iff_epsHom_eq_one (r k : ℕ) (hr : 1 ≤ r) (hk : 1 ≤ k) (f : 
   · intro hf
     have hmem : 1 - f ∈ RingHom.ker (epsHom (2 ^ r) k hk) := by
       rw [RingHom.mem_ker, map_sub, map_one, hf, sub_self]
-    rw [ker_epsHom_eq_span_X_sub_one r k hr hk, Ideal.mem_span_singleton] at hmem
+    rw [ker_epsHom_eq_span_X_sub_one r k hk, Ideal.mem_span_singleton] at hmem
     obtain ⟨g, hg⟩ := hmem
     have hnil : IsNilpotent (1 - f) := by
       rw [hg]
@@ -512,14 +507,14 @@ theorem isUnit_iff_epsHom_eq_one (r k : ℕ) (hr : 1 ≤ r) (hk : 1 ≤ k) (f : 
     rw [this]
     exact hnil.isUnit_one_sub
 
-/-- **Ramification identity.** In `Rq (2 ^ r) k` (`1 ≤ r`, `1 ≤ k`), `(x - 1) ^ (2 ^ r) = 2 * u`
-for a unit `u`. -/
-theorem X_sub_one_pow_eq_two_mul_unit (r k : ℕ) (hr : 1 ≤ r) (hk : 1 ≤ k) :
+/-- **Ramification identity.** In `Rq (2 ^ r) k` (`1 ≤ k`), `(x - 1) ^ (2 ^ r) = 2 * u` for a
+unit `u`. -/
+theorem X_sub_one_pow_eq_two_mul_unit (r k : ℕ) (hk : 1 ≤ k) :
     ∃ u : Rq (2 ^ r) k, IsUnit u ∧
       (AdjoinRoot.root (Polynomial.X ^ (2 ^ r) + 1 : Polynomial (ZMod (2 ^ k))) - 1) ^ (2 ^ r) =
         2 * u := by
   obtain ⟨u, hueps, hu⟩ := exists_X_sub_one_pow_eq_two_mul_odd r k hk
-  exact ⟨u, (isUnit_iff_epsHom_eq_one r k hr hk u).mpr hueps, hu⟩
+  exact ⟨u, (isUnit_iff_epsHom_eq_one r k hk u).mpr hueps, hu⟩
 
 /-- The ideal generated by the coordinates of a secret vector `s : Fin ℓ → Rq n k`. -/
 noncomputable def secretIdeal (n k ℓ : ℕ) (s : Fin ℓ → Rq n k) : Ideal (Rq n k) :=
@@ -544,10 +539,10 @@ theorem isGoodSecret_iff_exists_odd_coeff (n k ℓ : ℕ) (hn : 0 < n) (hk : 1 �
   · simp [h1]
 
 /-- Any element of `Rq (2 ^ r) k` outside `(2)` generates an ideal containing `2`. -/
-private lemma two_mem_span_of_not_mem_two (r k : ℕ) (hr : 1 ≤ r) (hk : 1 ≤ k)
+private lemma two_mem_span_of_not_mem_two (r k : ℕ) (hk : 1 ≤ k)
     (x : Rq (2 ^ r) k) (hx : x ∉ Ideal.span {(2 : Rq (2 ^ r) k)}) :
     (2 : Rq (2 ^ r) k) ∈ Ideal.span {x} := by
-  obtain ⟨u, hu, hpow_eq⟩ := X_sub_one_pow_eq_two_mul_unit r k hr hk
+  obtain ⟨u, hu, hpow_eq⟩ := X_sub_one_pow_eq_two_mul_unit r k hk
   set π : Rq (2 ^ r) k :=
     AdjoinRoot.root (Polynomial.X ^ (2 ^ r) + 1 : Polynomial (ZMod (2 ^ k))) - 1
   -- Step `m` upward from `0` to `2 ^ r`; `x` cannot be divisible by `π ^ (2 ^ r) = 2 * u`.
@@ -572,7 +567,7 @@ private lemma two_mem_span_of_not_mem_two (r k : ℕ) (hr : 1 ≤ r) (hk : 1 ≤
       rcases zmod2_eq_zero_or_one (epsHom (2 ^ r) k hk y) with h0 | h1
       · -- `y ∈ ker epsHom = (π)`, so advance the exponent from `m` to `m + 1`.
         have hy_mem : y ∈ Ideal.span {π} := by
-          rw [← ker_epsHom_eq_span_X_sub_one r k hr hk]
+          rw [← ker_epsHom_eq_span_X_sub_one r k hk]
           exact h0
         rw [Ideal.mem_span_singleton] at hy_mem
         obtain ⟨z, hz⟩ := hy_mem
@@ -580,7 +575,7 @@ private lemma two_mem_span_of_not_mem_two (r k : ℕ) (hr : 1 ≤ r) (hk : 1 ≤
         rw [Ideal.mem_span_singleton]
         exact ⟨z, by rw [hy, hz, pow_succ]; ring⟩
       · -- `y` is a unit, so `(2) = (π ^ (2 ^ r)) ≤ (π ^ m) = (x)`.
-        have hyu : IsUnit y := (isUnit_iff_epsHom_eq_one r k hr hk y).mpr h1
+        have hyu : IsUnit y := (isUnit_iff_epsHom_eq_one r k hk y).mpr h1
         obtain ⟨uy, huy⟩ := hyu
         obtain ⟨uu, huu⟩ := hu
         rw [Ideal.mem_span_singleton]
@@ -605,15 +600,15 @@ private lemma two_mem_span_of_not_mem_two (r k : ℕ) (hr : 1 ≤ r) (hk : 1 ≤
               rw [huy, hy]
   exact hstep (2 ^ r) 0 (by omega) (by simp)
 
-/-- **Good-secret ideal containment.** Over `Rq (2 ^ r) k` (`1 ≤ r`, `1 ≤ k`), any good secret
-vector generates an ideal containing `(2)`. -/
-theorem two_mem_secretIdeal_of_isGoodSecret (r k ℓ : ℕ) (hr : 1 ≤ r) (hk : 1 ≤ k)
+/-- **Good-secret ideal containment.** Over `Rq (2 ^ r) k` (`1 ≤ k`), any good secret vector
+generates an ideal containing `(2)`. -/
+theorem two_mem_secretIdeal_of_isGoodSecret (r k ℓ : ℕ) (hk : 1 ≤ k)
     (s : Fin ℓ → Rq (2 ^ r) k) (hgood : isGoodSecret (2 ^ r) k ℓ s) :
     Ideal.span {(2 : Rq (2 ^ r) k)} ≤ secretIdeal (2 ^ r) k ℓ s := by
   obtain ⟨j, hj⟩ := hgood
   rw [Ideal.span_le, Set.singleton_subset_iff]
   have htwo_in_j : (2 : Rq (2 ^ r) k) ∈ Ideal.span {s j} :=
-    two_mem_span_of_not_mem_two r k hr hk (s j) hj
+    two_mem_span_of_not_mem_two r k hk (s j) hj
   have hle : Ideal.span {s j} ≤ secretIdeal (2 ^ r) k ℓ s :=
     Ideal.span_mono (Set.singleton_subset_iff.mpr (Set.mem_range_self j))
   exact hle htwo_in_j
