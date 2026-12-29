@@ -22,8 +22,8 @@ public import Mathlib.Tactic.Ring
 
 This module formalizes the pure-`ℚ` Search-MLWE to Search-MLWR reduction over power-of-two
 cyclotomic rings `Rq (2 ^ r) k` with natural-number Rényi exponents `α : ℕ` (`2 ≤ α`).
-Adversaries are modeled as deterministic total functions; bounds for randomized adversaries
-follow by averaging over coins using convexity of `u ↦ (max 0 (u - pBad)) ^ α`.
+Adversaries are modeled as deterministic total functions; bounds for finite-coin randomized
+adversaries follow from the same `holder_rat_restricted` proof by adjoining the coin space to `Ω`.
 
 ## Main definitions
 - `NoisePMF`: symmetric finite noise distribution on `{-B, …, B}`, indexed by `Fin (2 * B + 1)`.

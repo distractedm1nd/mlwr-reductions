@@ -31,13 +31,17 @@ instantiates the framework with a concrete non-product dominating-set filter on 
 - **Single-ring marginal acceptance:** `singleRingAcceptProb` and
   `goodSecret_singleRingAcceptProb_eq_gridMean` prove that every good secret accepts a single
   noisy MLWE ring sample with exact probability `gridMean g`.
-- **Filtered multi-ring reduction:** `advMLWEAccepted`, `advMLWEFiltered`, and
-  `filtered_search_mlwe_to_mlwr_prob_le` bound `(max 0 (advMLWR - pBad)) ^ α` by
-  `(filterZAlpha (noiseStayMatrix (2 ^ κ) B χ) α g) ^ m * advMLWEFiltered ^ (α - 1)`.
+- **Filtered multi-ring reduction:** `advMLWEAccepted`, `advMLWEFiltered`,
+  `advMLWEFiltered_nonneg`, `advMLWEFiltered_le_one`, and `filtered_search_mlwe_to_mlwr_prob_le`
+  bound `(max 0 (advMLWR - pBad)) ^ α` by
+  `(filterZAlpha (noiseStayMatrix (2 ^ κ) B χ) α g) ^ m * advMLWEFiltered ^ (α - 1)`, modeling
+  idealized sequential per-ring rejection sampling (expected `m / gridMean g` MLWE queries on
+  every good secret).
 - **Concrete non-product witness:** `isBadRes25`, `avoid25Count`, `avoid25Filter`,
   `avoid25Filter_reflect_invariant`, `avoid25_search_mlwe_to_mlwr_prob_le`, and
   `avoid25_n2_beats_direct_capstone` show that rejecting only when both coordinates fall in
-  `{2, 5}` is parity-invisible and achieves `16134191 / 9483264 < (145 / 108) ^ 2` at `n = 2`.
+  `{2, 5}` is parity-invisible and achieves `16134191 / 9483264 < (145 / 108) ^ 2` at `n = 2`
+  (gross per-ring Rényi partition sum; query-complexity `1 / c` accounting is off-Lean).
 -/
 
 @[expose] public section
@@ -279,9 +283,10 @@ theorem goodSecret_singleRingAcceptProb_eq_gridMean {r k κ ℓ B : ℕ}
 
 /-! ## Filtered Search-MLWE experiment and multi-ring reduction -/
 
-/-- Exact joint probability that `m` independent MLWE samples `(a_t, a_t·s + e_t)` are
-simultaneously accepted (weighted by `g` on each ring's shifted mod-`2 ^ κ` noisy residue vector)
-and adversary `Badv` recovers `s`. -/
+/-- Joint acceptance-and-win probability when `0 ≤ g ≤ 1` (and importance-weighted win mass for
+general nonnegative `g`) that `m` independent MLWE samples `(a_t, a_t·s + e_t)` are simultaneously
+accepted (weighted by `g` on each ring's shifted mod-`2 ^ κ` noisy residue vector) and adversary
+`Badv` recovers `s`. -/
 noncomputable def advMLWEAccepted (n k κ ℓ m B : ℕ) [NeZero n] (hκk : κ ≤ k)
     (ψ : SecretPMF n k ℓ) (χ : NoisePMF B) (c : ZMod (2 ^ k))
     (g : (Fin n → Fin (2 ^ κ)) → ℚ)
@@ -300,13 +305,38 @@ noncomputable def advMLWEAccepted (n k κ ℓ m B : ℕ) [NeZero n] (hκk : κ �
           then (1 : ℚ) else 0) /
       (Fintype.card (Fin m → Fin ℓ → Rq n k) : ℚ))
 
-/-- Conditional winning probability of `Badv` given per-ring filter acceptance on good secrets,
-normalized by the exact `m`-ring good-secret acceptance probability `(gridMean g) ^ m`. -/
+/-- Conditional winning probability of `Badv` under sequential per-ring rejection sampling with
+filter `g`: for each secret `s ~ ψ`, normalizes the `m`-ring accepted-and-win mass by the exact
+per-secret `m`-ring acceptance rate `(singleRingAcceptProb ... s) ^ m` (which equals
+`(gridMean g) ^ m` on every good secret by `goodSecret_singleRingAcceptProb_eq_gridMean`). -/
 noncomputable def advMLWEFiltered (n k κ ℓ m B : ℕ) [NeZero n] (hκk : κ ≤ k)
     (ψ : SecretPMF n k ℓ) (χ : NoisePMF B) (c : ZMod (2 ^ k))
     (g : (Fin n → Fin (2 ^ κ)) → ℚ)
     (Badv : (Fin m → (Fin ℓ → Rq n k) × (Fin n → ZMod (2 ^ k))) → (Fin ℓ → Rq n k)) : ℚ :=
-  advMLWEAccepted n k κ ℓ m B hκk ψ χ c g Badv / (gridMean g) ^ m
+  ∑ s : Fin ℓ → Rq n k, ψ.prob s *
+    (((∑ a : Fin m → Fin ℓ → Rq n k, ∑ e : Fin m → Fin n → Fin (2 * B + 1),
+        noiseVecProb χ e *
+          (∏ t : Fin m,
+            g (fun i => zmodToFin
+              (ZMod.castHom (Nat.pow_dvd_pow 2 hκk) (ZMod (2 ^ κ))
+                (innerCoeff n k ℓ (NeZero.pos n) (a t) s i +
+                  ((noiseToInt (e t i) : ℤ) : ZMod (2 ^ k)) + c)))) *
+          if Badv (fun t => (a t, fun i =>
+            innerCoeff n k ℓ (NeZero.pos n) (a t) s i +
+              ((noiseToInt (e t i) : ℤ) : ZMod (2 ^ k)))) = s
+          then (1 : ℚ) else 0) /
+      (Fintype.card (Fin m → Fin ℓ → Rq n k) : ℚ)) /
+      (singleRingAcceptProb n k κ ℓ B hκk χ c g s) ^ m)
+
+/-- Nonnegativity of `singleRingAcceptProb` for any nonnegative filter `g`. -/
+private lemma singleRingAcceptProb_nonneg {n k κ ℓ B : ℕ} [NeZero n] (hκk : κ ≤ k)
+    (χ : NoisePMF B) (c : ZMod (2 ^ k)) (g : (Fin n → Fin (2 ^ κ)) → ℚ)
+    (hg_nonneg : ∀ b, 0 ≤ g b) (s : Fin ℓ → Rq n k) :
+    0 ≤ singleRingAcceptProb n k κ ℓ B hκk χ c g s := by
+  unfold singleRingAcceptProb
+  refine div_nonneg (Finset.sum_nonneg fun a0 _ => Finset.sum_nonneg fun e0 _ => ?_)
+    (Nat.cast_nonneg _)
+  exact mul_nonneg (Finset.prod_nonneg fun i _ => χ.hnonneg (e0 i)) (hg_nonneg _)
 
 /-- Averaging a product over `m` independent draws factors into the `m`-th power of the
 single-draw average. -/
@@ -317,6 +347,155 @@ private lemma avg_pi_prod_filter {α : Type*} [Fintype α] (m : ℕ) (f : α →
     Finset.prod_const, Finset.card_univ, Fintype.card_fin,
     Fintype.card_pi, Finset.prod_const, Finset.card_univ, Fintype.card_fin,
     Nat.cast_pow, div_pow]
+
+/-- Nonnegativity of `advMLWEFiltered` for any nonnegative filter `g`. -/
+lemma advMLWEFiltered_nonneg {n k κ ℓ m B : ℕ} [NeZero n] (hκk : κ ≤ k)
+    (ψ : SecretPMF n k ℓ) (χ : NoisePMF B) (c : ZMod (2 ^ k))
+    (g : (Fin n → Fin (2 ^ κ)) → ℚ) (hg_nonneg : ∀ b, 0 ≤ g b)
+    (Badv : (Fin m → (Fin ℓ → Rq n k) × (Fin n → ZMod (2 ^ k))) → (Fin ℓ → Rq n k)) :
+    0 ≤ advMLWEFiltered n k κ ℓ m B hκk ψ χ c g Badv := by
+  unfold advMLWEFiltered
+  refine Finset.sum_nonneg fun s _ => mul_nonneg (ψ.hnonneg s) (div_nonneg (div_nonneg
+    (Finset.sum_nonneg fun a _ => Finset.sum_nonneg fun e _ =>
+      mul_nonneg (mul_nonneg (noiseVecProb_nonneg χ e)
+        (Finset.prod_nonneg fun t _ => hg_nonneg _)) (by split_ifs <;> norm_num))
+    (Nat.cast_nonneg _))
+    (pow_nonneg (singleRingAcceptProb_nonneg hκk χ c g hg_nonneg s) m))
+
+/-- `advMLWEFiltered` is bounded above by `1` for every nonnegative filter `g`, without needing
+`g ≤ 1`, because each secret's accepted-and-win mass is at most its total acceptance mass
+`(singleRingAcceptProb ... s) ^ m`. -/
+theorem advMLWEFiltered_le_one {n k κ ℓ m B : ℕ} [NeZero n] (hκk : κ ≤ k)
+    (ψ : SecretPMF n k ℓ) (χ : NoisePMF B) (c : ZMod (2 ^ k))
+    (g : (Fin n → Fin (2 ^ κ)) → ℚ) (hg_nonneg : ∀ b, 0 ≤ g b)
+    (Badv : (Fin m → (Fin ℓ → Rq n k) × (Fin n → ZMod (2 ^ k))) → (Fin ℓ → Rq n k)) :
+    advMLWEFiltered n k κ ℓ m B hκk ψ χ c g Badv ≤ 1 := by
+  unfold advMLWEFiltered
+  calc (∑ s : Fin ℓ → Rq n k, ψ.prob s *
+          (((∑ a : Fin m → Fin ℓ → Rq n k, ∑ e : Fin m → Fin n → Fin (2 * B + 1),
+              noiseVecProb χ e *
+                (∏ t : Fin m,
+                  g (fun i => zmodToFin
+                    (ZMod.castHom (Nat.pow_dvd_pow 2 hκk) (ZMod (2 ^ κ))
+                      (innerCoeff n k ℓ (NeZero.pos n) (a t) s i +
+                        ((noiseToInt (e t i) : ℤ) : ZMod (2 ^ k)) + c)))) *
+                if Badv (fun t => (a t, fun i =>
+                  innerCoeff n k ℓ (NeZero.pos n) (a t) s i +
+                    ((noiseToInt (e t i) : ℤ) : ZMod (2 ^ k)))) = s
+                then (1 : ℚ) else 0) /
+            (Fintype.card (Fin m → Fin ℓ → Rq n k) : ℚ)) /
+            (singleRingAcceptProb n k κ ℓ B hκk χ c g s) ^ m))
+      ≤ ∑ s : Fin ℓ → Rq n k, ψ.prob s * 1 := by
+          refine Finset.sum_le_sum fun s _ => mul_le_mul_of_nonneg_left ?_ (ψ.hnonneg s)
+          -- Drop the winning indicator to bound the numerator by `(singleRingAcceptProb s) ^ m`.
+          have hnum_le :
+              (∑ a : Fin m → Fin ℓ → Rq n k, ∑ e : Fin m → Fin n → Fin (2 * B + 1),
+                  noiseVecProb χ e *
+                    (∏ t : Fin m,
+                      g (fun i => zmodToFin
+                        (ZMod.castHom (Nat.pow_dvd_pow 2 hκk) (ZMod (2 ^ κ))
+                          (innerCoeff n k ℓ (NeZero.pos n) (a t) s i +
+                            ((noiseToInt (e t i) : ℤ) : ZMod (2 ^ k)) + c)))) *
+                    if Badv (fun t => (a t, fun i =>
+                      innerCoeff n k ℓ (NeZero.pos n) (a t) s i +
+                        ((noiseToInt (e t i) : ℤ) : ZMod (2 ^ k)))) = s
+                    then (1 : ℚ) else 0) /
+                (Fintype.card (Fin m → Fin ℓ → Rq n k) : ℚ) ≤
+              (singleRingAcceptProb n k κ ℓ B hκk χ c g s) ^ m := by
+            have hdrop :
+                (∑ a : Fin m → Fin ℓ → Rq n k, ∑ e : Fin m → Fin n → Fin (2 * B + 1),
+                    noiseVecProb χ e *
+                      (∏ t : Fin m,
+                        g (fun i => zmodToFin
+                          (ZMod.castHom (Nat.pow_dvd_pow 2 hκk) (ZMod (2 ^ κ))
+                            (innerCoeff n k ℓ (NeZero.pos n) (a t) s i +
+                              ((noiseToInt (e t i) : ℤ) : ZMod (2 ^ k)) + c)))) *
+                      if Badv (fun t => (a t, fun i =>
+                        innerCoeff n k ℓ (NeZero.pos n) (a t) s i +
+                          ((noiseToInt (e t i) : ℤ) : ZMod (2 ^ k)))) = s
+                      then (1 : ℚ) else 0) ≤
+                ∑ a : Fin m → Fin ℓ → Rq n k, ∑ e : Fin m → Fin n → Fin (2 * B + 1),
+                    noiseVecProb χ e *
+                      ∏ t : Fin m,
+                        g (fun i => zmodToFin
+                          (ZMod.castHom (Nat.pow_dvd_pow 2 hκk) (ZMod (2 ^ κ))
+                            (innerCoeff n k ℓ (NeZero.pos n) (a t) s i +
+                              ((noiseToInt (e t i) : ℤ) : ZMod (2 ^ k)) + c))) := by
+              refine Finset.sum_le_sum fun a _ => Finset.sum_le_sum fun e _ => ?_
+              have hnn : 0 ≤ noiseVecProb χ e *
+                  ∏ t : Fin m, g (fun i => zmodToFin
+                    (ZMod.castHom (Nat.pow_dvd_pow 2 hκk) (ZMod (2 ^ κ))
+                      (innerCoeff n k ℓ (NeZero.pos n) (a t) s i +
+                        ((noiseToInt (e t i) : ℤ) : ZMod (2 ^ k)) + c))) :=
+                mul_nonneg (noiseVecProb_nonneg χ e) (Finset.prod_nonneg fun t _ => hg_nonneg _)
+              split_ifs
+              · linarith
+              · linarith
+            have hfact :
+                (∑ a : Fin m → Fin ℓ → Rq n k, ∑ e : Fin m → Fin n → Fin (2 * B + 1),
+                    noiseVecProb χ e *
+                      ∏ t : Fin m,
+                        g (fun i => zmodToFin
+                          (ZMod.castHom (Nat.pow_dvd_pow 2 hκk) (ZMod (2 ^ κ))
+                            (innerCoeff n k ℓ (NeZero.pos n) (a t) s i +
+                              ((noiseToInt (e t i) : ℤ) : ZMod (2 ^ k)) + c)))) /
+                  (Fintype.card (Fin m → Fin ℓ → Rq n k) : ℚ) =
+                (singleRingAcceptProb n k κ ℓ B hκk χ c g s) ^ m := by
+              have hinner : ∀ a : Fin m → Fin ℓ → Rq n k,
+                  (∑ e : Fin m → Fin n → Fin (2 * B + 1),
+                      noiseVecProb χ e *
+                        ∏ t : Fin m,
+                          g (fun i => zmodToFin
+                            (ZMod.castHom (Nat.pow_dvd_pow 2 hκk) (ZMod (2 ^ κ))
+                              (innerCoeff n k ℓ (NeZero.pos n) (a t) s i +
+                                ((noiseToInt (e t i) : ℤ) : ZMod (2 ^ k)) + c)))) =
+                  ∏ t : Fin m, ∑ e0 : Fin n → Fin (2 * B + 1),
+                    (∏ i : Fin n, χ.prob (e0 i)) *
+                      g (fun i => zmodToFin
+                        (ZMod.castHom (Nat.pow_dvd_pow 2 hκk) (ZMod (2 ^ κ))
+                          (innerCoeff n k ℓ (NeZero.pos n) (a t) s i +
+                            ((noiseToInt (e0 i) : ℤ) : ZMod (2 ^ k)) + c))) := by
+                intro a
+                have hprod_mul : ∀ e : Fin m → Fin n → Fin (2 * B + 1),
+                    noiseVecProb χ e *
+                      ∏ t : Fin m,
+                        g (fun i => zmodToFin
+                          (ZMod.castHom (Nat.pow_dvd_pow 2 hκk) (ZMod (2 ^ κ))
+                            (innerCoeff n k ℓ (NeZero.pos n) (a t) s i +
+                              ((noiseToInt (e t i) : ℤ) : ZMod (2 ^ k)) + c))) =
+                    ∏ t : Fin m,
+                      (∏ i : Fin n, χ.prob (e t i)) *
+                        g (fun i => zmodToFin
+                          (ZMod.castHom (Nat.pow_dvd_pow 2 hκk) (ZMod (2 ^ κ))
+                            (innerCoeff n k ℓ (NeZero.pos n) (a t) s i +
+                              ((noiseToInt (e t i) : ℤ) : ZMod (2 ^ k)) + c))) := by
+                  intro e
+                  unfold noiseVecProb
+                  rw [← Finset.prod_mul_distrib]
+                simp_rw [hprod_mul]
+                exact (Fintype.prod_sum (fun (t : Fin m) (e0 : Fin n → Fin (2 * B + 1)) =>
+                  (∏ i : Fin n, χ.prob (e0 i)) *
+                    g (fun i => zmodToFin
+                      (ZMod.castHom (Nat.pow_dvd_pow 2 hκk) (ZMod (2 ^ κ))
+                        (innerCoeff n k ℓ (NeZero.pos n) (a t) s i +
+                          ((noiseToInt (e0 i) : ℤ) : ZMod (2 ^ k)) + c))))).symm
+              simp_rw [hinner]
+              exact avg_pi_prod_filter m (fun a0 : Fin ℓ → Rq n k =>
+                ∑ e0 : Fin n → Fin (2 * B + 1),
+                  (∏ i : Fin n, χ.prob (e0 i)) *
+                    g (fun i => zmodToFin
+                      (ZMod.castHom (Nat.pow_dvd_pow 2 hκk) (ZMod (2 ^ κ))
+                        (innerCoeff n k ℓ (NeZero.pos n) a0 s i +
+                          ((noiseToInt (e0 i) : ℤ) : ZMod (2 ^ k)) + c))))
+            rw [← hfact]
+            exact div_le_div_of_nonneg_right hdrop (Nat.cast_nonneg _)
+          have hden_nn : 0 ≤ (singleRingAcceptProb n k κ ℓ B hκk χ c g s) ^ m :=
+            pow_nonneg (singleRingAcceptProb_nonneg hκk χ c g hg_nonneg s) m
+          rcases eq_or_lt_of_le hden_nn with hden0 | hden_pos
+          · rw [← hden0, div_zero]
+            norm_num
+          · exact (div_le_one hden_pos).mpr hnum_le
+    _ = 1 := by simp [ψ.hsum]
 
 /-- When an integer error `e` does not wrap modulo `2 ^ κ`, the canonical representative of the
 noisy mod-`2 ^ κ` residue equals the unperturbed residue representative plus `e`. -/
@@ -671,52 +850,51 @@ theorem filtered_search_mlwe_to_mlwr_prob_le {r k κ ℓ m B α : ℕ}
       intro s a
       unfold stayRatio
       rw [Finset.prod_div_distrib, Finset.prod_const, Finset.card_univ, Fintype.card_fin]
-    have hE_rew :
-        ∑ ω ∈ E, Q ω ≤
-        (∑ s : Fin ℓ → Rq n k, ψ.prob s *
-          ((∑ a : Fin m → Fin ℓ → Rq n k,
-              if winMLWR (s, a)
-              then ∏ t : Fin m, stayMass (noiseStayMatrix K B χ) g (rOff s a t)
-              else 0) / M)) / (gridMean g) ^ m := by
-      have heq :
-          ∑ ω ∈ E, Q ω =
-          (∑ s : Fin ℓ → Rq n k,
-            if isGoodSecret n k ℓ s
-            then ψ.prob s * ((∑ a : Fin m → Fin ℓ → Rq n k,
-              if winMLWR (s, a)
-              then ∏ t : Fin m, stayMass (noiseStayMatrix K B χ) g (rOff s a t)
-              else 0) / M)
-            else 0) / (gridMean g) ^ m := by
-        rw [show (∑ ω ∈ E, Q ω) = ∑ ω : Ω, if isGoodSecret n k ℓ ω.1 ∧ winMLWR ω then Q ω else 0 by
-          simp only [E, G, Finset.sum_filter, ite_and]]
-        rw [Fintype.sum_prod_type, Finset.sum_div]
-        refine Finset.sum_congr rfl fun s _ => ?_
-        by_cases hg : isGoodSecret n k ℓ s
-        · rw [ite_eq_left hg]
-          simp only [div_eq_mul_inv, Finset.mul_sum, Finset.sum_mul]
-          refine Finset.sum_congr rfl fun a _ => ?_
-          simp only [hg, true_and, Q, P, hstayRatio_eq, div_eq_mul_inv]
-          by_cases hw : winMLWR (s, a)
-          · rw [ite_eq_left hw, ite_eq_left hw]; ring
-          · rw [ite_eq_right hw, ite_eq_right hw]; ring
-        · rw [ite_eq_right hg, zero_div]
-          exact Finset.sum_eq_zero fun a _ => by simp only [hg, false_and, ↓reduceIte]
-      rw [heq]
-      refine div_le_div_of_nonneg_right (Finset.sum_le_sum fun s _ => ?_)
-        (pow_nonneg hmean.le m)
+    have hE_eq :
+        ∑ ω ∈ E, Q ω =
+        ∑ s : Fin ℓ → Rq n k,
+          if isGoodSecret n k ℓ s
+          then ψ.prob s *
+            (((∑ a : Fin m → Fin ℓ → Rq n k,
+                if winMLWR (s, a)
+                then ∏ t : Fin m, stayMass (noiseStayMatrix K B χ) g (rOff s a t)
+                else 0) / M) /
+              (gridMean g) ^ m)
+          else 0 := by
+      rw [show (∑ ω ∈ E, Q ω) = ∑ ω : Ω, if isGoodSecret n k ℓ ω.1 ∧ winMLWR ω then Q ω else 0 by
+        simp only [E, G, Finset.sum_filter, ite_and]]
+      rw [Fintype.sum_prod_type]
+      refine Finset.sum_congr rfl fun s _ => ?_
       by_cases hg : isGoodSecret n k ℓ s
       · rw [ite_eq_left hg]
+        simp only [div_eq_mul_inv, Finset.mul_sum, Finset.sum_mul]
+        refine Finset.sum_congr rfl fun a _ => ?_
+        simp only [hg, true_and, Q, P, hstayRatio_eq, div_eq_mul_inv]
+        by_cases hw : winMLWR (s, a)
+        · rw [ite_eq_left hw, ite_eq_left hw]; ring
+        · rw [ite_eq_right hw, ite_eq_right hw]; ring
       · rw [ite_eq_right hg]
-        refine mul_nonneg (ψ.hnonneg s) (div_nonneg (Finset.sum_nonneg fun a _ => ?_) hMpos.le)
-        split_ifs
-        · exact Finset.prod_nonneg fun t _ => (hpos (rOff s a t)).le
-        · exact le_rfl
-    refine le_trans hE_rew ?_
-    unfold advMLWEFiltered advMLWEAccepted
-    refine div_le_div_of_nonneg_right (Finset.sum_le_sum fun s _ => ?_) (pow_nonneg hmean.le m)
-    exact mul_le_mul_of_nonneg_left
-      (div_le_div_of_nonneg_right (Finset.sum_le_sum fun a _ => hstay_le_acc s a) hMpos.le)
-      (ψ.hnonneg s)
+        exact Finset.sum_eq_zero fun a _ => by simp only [hg, false_and, ↓reduceIte]
+    rw [hE_eq]
+    unfold advMLWEFiltered
+    refine Finset.sum_le_sum fun s _ => ?_
+    by_cases hg : isGoodSecret n k ℓ s
+    · rw [ite_eq_left hg]
+      have hacc_eq : singleRingAcceptProb n k κ ℓ B hκk χ c g s = gridMean g :=
+        goodSecret_singleRingAcceptProb_eq_gridMean hκ1 hκk χ c g hinv s hg
+      rw [hacc_eq]
+      exact mul_le_mul_of_nonneg_left
+        (div_le_div_of_nonneg_right
+          (div_le_div_of_nonneg_right (Finset.sum_le_sum fun a _ => hstay_le_acc s a) hMpos.le)
+          (pow_nonneg hmean.le m))
+        (ψ.hnonneg s)
+    · rw [ite_eq_right hg]
+      refine mul_nonneg (ψ.hnonneg s) (div_nonneg (div_nonneg
+        (Finset.sum_nonneg fun a _ => Finset.sum_nonneg fun e _ =>
+          mul_nonneg (mul_nonneg (noiseVecProb_nonneg χ e)
+            (Finset.prod_nonneg fun t _ => hg_nonneg _)) (by split_ifs <;> norm_num))
+        hMpos.le)
+        (pow_nonneg (singleRingAcceptProb_nonneg hκk χ c g hg_nonneg s) m))
   -- Evaluate the Rényi partition sum on `G` using `parity_invisibility_rq_ideal`.
   let F (v : Fin n → ZMod K) : ℚ :=
     (gridMean g / stayMass (noiseStayMatrix K B χ) g (fun i => zmodToFin (v i))) ^ (α - 1)
@@ -1034,7 +1212,8 @@ private lemma stayMass_avoid25_n2_tau1_eq (r : Fin 2 → Fin 8) :
 /-- **Concrete `n = 2` non-product beats-direct capstone.** At `n = 2`, `K = 8`, `B = 1`,
 `χ = cbd1`, `α = 4`, and `τ = 1`, the parity-invisible filter `avoid25Filter 1` has exact mean
 `15 / 16`, strictly positive staying mass at every offset, exact Rényi-`4` partition sum
-`16134191 / 9483264`, and strictly beats direct rounding `(rhoAlpha 8 1 4 cbd1) ^ 2`. -/
+`16134191 / 9483264`, and strictly lowers the per-ring Rényi partition sum below direct rounding
+`(rhoAlpha 8 1 4 cbd1) ^ 2` (gross per-ring divergence; query-complexity `1 / c` is off-Lean). -/
 theorem avoid25_n2_beats_direct_capstone :
     gridMean (avoid25Filter (n := 2) 1) = 15 / 16 ∧
     (∀ r : Fin 2 → Fin 8, 0 < stayMass (noiseStayMatrix 8 1 cbd1) (avoid25Filter 1) r) ∧
