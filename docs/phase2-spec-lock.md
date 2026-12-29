@@ -130,8 +130,15 @@
 ## 3. Track B Extension — Re-Parameterized MLWE-Reducible `Kopis-1280` / `Xiphos-1280`
 
 **Canonical Parameters (locked identically across `mlwr-reductions` and `xiphos-fv`):**
-- Ring degree `n = 256` (`r = 8`), module rank `ℓ = 5` (`d = 1280`), native 16-bit modulus `logQ = 16` (`q = 2^16 = 65536`), compressed modulus `logP = 10` (`p = 2^10 = 1024`, rounding width `K = 64 = 2^6`, `h1 = 32`), message modulus `logT = 6` (`T = 2^6 = 64`, `h2 = 280`), secret distribution `CBD_2` (`μ = 4`), `divLen = 11`, `skSize = 32`, `pkSize = 1632`, `ctSize = 1792`.
-- **Honest Security Scope:** Theorem B1 gives **non-vacuous, post-quantum 128-bit `CBD_1`-MLWE-backed Key-Recovery (`Search-MLWR`) security** (`+42.0`b cl / `+20.6`b q on PK `m = 5`; `+34.8`b cl / `+13.4`b q on CT `m = 6`; `+8.6`b cl on combined `m = 10`). IND-CCA2 and Unlinkability in `xiphos-fv` remain grounded in **Decision-MLWR** (`327.3`b cl / `297.1`b q) with Lean-proved fixed-message single-key `DFR ≤ 2^-198` (`≤ 2^-206` single-coeff, `≤ 2^-178` over `10^6` keys, conditional on `KopisDfrIndependenceAssumption`).
+- Ring degree `n = 256` (`r = 8`), module rank `ℓ = 5` (`d = 1280`), native 16-bit modulus `logQ = 16` (`q = 2^16 = 65536`), compressed modulus `logP = 10` (`p = 2^10 = 1024`, rounding width `K = 64 = 2^6`, `h1 = 32`), message modulus `logT = 6` (`T = 2^6 = 64`, `h2 = 280`), secret distribution `CBD_2` (`η = 2`, written `CBD_4` / `μ = 4` in `xiphos-fv` coin-count notation — identical law `C(4, k)/16` on `{-2..2}`, `σ_s = 1.0`), `divLen = 11`, `skSize = 32`, `pkSize = 1632`, `ctSize = 1792`.
+- **Honest Security Scope & Margin Definitions:**
+  - `CBD₁` Search-MLWE Core-SVP hardness (`estimate_mlwe_hardness(1280, 2^16, N, CBD₁, σ_s = 1.0)`): `λ_MLWE = 231.0`b classical / `209.6`b quantum (`β = 791`).
+  - Given Lean bound `advMLWR^α ≤ 2^L · advMLWE^(α-1)`, **Search-MLWR achieved bits** are `λ_MLWR = ((α-1)·λ_MLWE - L)/α` (with **MLWR margin** `λ_MLWR - 128`), and **MLWE headroom** for 128-bit Search-MLWR is `λ_MLWE - (α·128 + L)/(α-1) = (α/(α-1))·(λ_MLWR - 128)`:
+    - Single PK (`m = 5, N = 1280, α = 6, 2^177`): **`163.0`b cl / `145.2`b q** Search-MLWR (**`+35.0`b cl / `+17.2`b q** MLWR margin; **`+42.0`b cl / `+20.6`b q** MLWE headroom) — post-quantum `≥ 128`-bit.
+    - 6-sample uniform-regressor proxy (`m = 6, N = 1536, α = 6, 2^213`): **`157.0`b cl / `139.2`b q** Search-MLWR (**`+29.0`b cl / `+11.2`b q** MLWR margin; **`+34.8`b cl / `+13.4`b q** MLWE headroom) — post-quantum `≥ 128`-bit (note: a real ciphertext's 6th component `cm` uses compressed `b ∈ R_p^5`, `p → T` rounding, and the message rather than a uniform `R_q → R_p` row).
+    - 10-sample uniform-regressor proxy (`m = 10, N = 2560, α = 4, 2^155`, modeling two diversified public keys sharing `s`): **`134.5`b cl / `118.5`b q** Search-MLWR (**`+6.5`b cl / `−9.5`b q** MLWR margin; **`+8.7`b cl / `−12.7`b q** MLWE headroom) — **classical-only `≥ 128`-bit (not post-quantum 128-bit)**.
+  - **Multi-key & Decision scope:** Theorem B1 covers single-secret uniform-regressor `R_q → R_p` sample budgets (`m = 5, 6, 10`) and is **vacuous at Xiphos's `M = 10^6` diversified keys** (`1.28 · 10^9` scalar samples). Multi-key key recovery at `M = 10^6`, IND-CCA2, and Unlinkability in `xiphos-fv` remain grounded in **Decision-MLWR** (`327.3`b cl / `297.1`b q, `β = 1121`).
+  - **DFR scope:** Conditional on `KopisDfrIndependenceAssumption`, `Xiphos.Kopis.DFR` proves fixed-message single-key `DFR ≤ 2^-198` (`≤ 2^-206` single-coeff; exact 2560-fold discrete convolution in the independent-uniform model is `≈ 2^-205.6`) and fixed-message `10^6`-key union bound `≤ 2^-178`. No published multi-key `pkeMaxKeyDfr` figure exists for Kopis-1280; the `δ_1280 = 2^-198` target used in `UnifiedROM`/`Capstones`/`QROMBounds` is a hypothetical external assumption (`hDFR`).
 
 ### 3.1 `MLWR/Kopis1280.lean` (in `mlwr-reductions`, pure `ℚ`)
 - `cbd2 : NoisePMF 2` (`1/16, 4/16, 6/16, 4/16, 1/16`), `cbd2CoeffPMF_even_half`, `pBad_cbd2_eq` (`pBad = (1/2) ^ (n * ℓ)`).
@@ -139,8 +146,8 @@
 - Pure `norm_num` power bounds: `(8557/7776)^1280 ≤ 2^177`, `(8557/7776)^1536 ≤ 2^213`, `(901/864)^2560 ≤ 2^155`.
 - Concrete capstones (all directly pinned in `MLWR/TrustBoundary.lean`):
   1. `kopis1280_pk_search_mlwr_capstone` (`n=256, k=16, κ=6, ℓ=5, m=5, α=6`, `CBD_2` secret, `CBD_1` noise, `pBad = (1/2)^1280`, `≤ 2^177 * advMLWE^5`).
-  2. `kopis1280_ct_search_mlwr_capstone` (`m=6, N=1536, α=6`, `≤ 2^213 * advMLWE^5`).
-  3. `kopis1280_pk_ct_search_mlwr_capstone` (`m=10, N=2560, α=4`, `≤ 2^155 * advMLWE^3`).
+  2. `kopis1280_ct_search_mlwr_capstone` (`m=6` uniform-regressor proxy, `N=1536, α=6`, `≤ 2^213 * advMLWE^5`).
+  3. `kopis1280_pk_ct_search_mlwr_capstone` (`m=10` uniform-regressor proxy / 2 diversified keys, `N=2560, α=4`, `≤ 2^155 * advMLWE^3`).
 
 ### 3.2 `xiphos1280Params` & Capstones (in `xiphos-fv` branch `feat/kopis-1280`)
-- Mirrors every `xiphos1024` instantiation across `Params`, `Kopis/{Serialize,Spread,DFR,Bridge}`, `Leakage/Stage1CT`, `Security/{QROMBounds,UnifiedROM}`, `Capstones`, `QROM/Capstones`, `TrustedDefs`, and `TrustBoundary` — all 6/6 CI gates green.
+- Mirrors every `xiphos1024` Lean instantiation across `Params`, `Kopis/{Serialize,Spread,DFR,Bridge}`, `Leakage/Stage1CT`, `Security/{QROMBounds,UnifiedROM}`, `Capstones`, `QROM/Capstones`, `Meta/InhabitanceTests`, `TrustedDefs`, and `TrustBoundary` (excluding `Fixtures/RustVectors.lean`, since Kopis-1280 has no upstream Rust reference implementation yet) — all CI gates green.

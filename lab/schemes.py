@@ -152,7 +152,10 @@ SCHEMES: dict[str, SchemeParams] = {
         secret_desc="CBD_2 (mu=4)",
         secret_entropy_per_coord=_cbd_entropy(2),
         target_security_bits=128.0,
-        notes="Track B Kopis-1280 PK (ell=5, q=65536, p=1024, K=64, N=1280; +20.6b quantum Search-MLWR margin).",
+        notes=(
+            "Track B Kopis-1280 single public key (one diversified key; ell=5, q=65536, p=1024, "
+            "K=64, N=1280; 163.0b cl / 145.2b q Search-MLWR; vacuous at M=10^6)."
+        ),
     ),
     "kopis-1280-ct": SchemeParams(
         name="kopis-1280-ct",
@@ -164,7 +167,26 @@ SCHEMES: dict[str, SchemeParams] = {
         secret_desc="CBD_2 (mu=4)",
         secret_entropy_per_coord=_cbd_entropy(2),
         target_security_bits=128.0,
-        notes="Track B Kopis-1280 CT (ell=5, m=6, q=65536, p=1024, K=64, N=1536; +13.4b quantum Search-MLWR margin).",
+        notes=(
+            "Track B Kopis-1280 6-sample uniform-regressor proxy (ell=5, m=6, q=65536, p=1024, "
+            "K=64, N=1536; 157.0b cl / 139.2b q Search-MLWR)."
+        ),
+    ),
+    "kopis-1280-pk-ct": SchemeParams(
+        name="kopis-1280-pk-ct",
+        n=256,
+        ell=5,
+        q=2**16,
+        p=2**10,
+        samples_ring=10,
+        secret_desc="CBD_2 (mu=4)",
+        secret_entropy_per_coord=_cbd_entropy(2),
+        target_security_bits=128.0,
+        notes=(
+            "Track B Kopis-1280 10-sample uniform-regressor proxy (two diversified keys sharing s; "
+            "ell=5, m=10, q=65536, p=1024, K=64, N=2560; 134.5b cl / 118.5b q Search-MLWR, "
+            "classical-only >= 128b)."
+        ),
     ),
     "saber-pk": SchemeParams(
         name="saber-pk",

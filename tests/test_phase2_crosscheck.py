@@ -96,7 +96,24 @@ def test_avoid25_n2_tau1_beats_direct_exact():
 
 
 def test_kopis1280_track_b_constants_exact_and_sharp():
-    K = 64
+    from lab.lattice_hardness import estimate_mlwe_hardness, estimate_mlwr_rounding_hardness
+    from lab.rounding import NoiseDist
+    from lab.schemes import SCHEMES
+
+    # Bind lab SCHEMES rows directly to Lean parameters (K = 64, N = 1280 / 1536 / 2560).
+    for key, exp_coords in (
+        ("kopis-1280-pk", 1280),
+        ("kopis-1280-ct", 1536),
+        ("kopis-1280-pk-ct", 2560),
+    ):
+        sc = SCHEMES[key]
+        assert sc.dim == 1280
+        assert sc.q == 2**16
+        assert sc.p == 2**10
+        assert sc.bin_width == 64
+        assert sc.num_coords == exp_coords
+
+    K = SCHEMES["kopis-1280-pk"].bin_width
     rho6 = sum(_p_stay_cbd1(K, r) ** (-5) for r in range(K)) / K
     rho4 = sum(_p_stay_cbd1(K, r) ** (-3) for r in range(K)) / K
     assert rho6 == Fraction(8557, 7776)
@@ -110,7 +127,30 @@ def test_kopis1280_track_b_constants_exact_and_sharp():
     assert rho4**2560 <= Fraction(2**155)
     assert rho4**2560 > Fraction(2**154)
 
-    # CBD_2 even mass = 1/2 -> pBad = (1/2)^1280
+    # CBD_2 (eta=2, mu=4) even mass = 1/2 -> pBad = (1/2)^1280
     even_mass = sum(Fraction(comb(4, i), 16) for i in range(5) if (i - 2) % 2 == 0)
     assert even_mass == Fraction(1, 2)
     assert even_mass**1280 == Fraction(1, 2) ** 1280
+
+    # Pin Core-SVP hardness and both margin definitions (MLWR bits & MLWE headroom).
+    cbd1 = NoiseDist("CBD_1", (-1, 0, 1), (0.25, 0.5, 0.25))
+    for key, alpha, pow_bits, exp_mlwr_cl, exp_mlwr_q, exp_head_cl, exp_head_q in (
+        ("kopis-1280-pk", 6, 177, 35.0, 17.2, 42.0, 20.6),
+        ("kopis-1280-ct", 6, 213, 29.0, 11.2, 34.8, 13.4),
+        ("kopis-1280-pk-ct", 4, 155, 6.5, -9.5, 8.7, -12.7),
+    ):
+        sc = SCHEMES[key]
+        est = estimate_mlwe_hardness(sc.dim, sc.q, sc.num_coords, cbd1, sigma_s=1.0)
+        assert abs(est.classical_core_svp_bits - 231.0) < 0.2
+        assert abs(est.quantum_core_svp_bits - 209.6) < 0.2
+        mlwr_cl = ((alpha - 1) * est.classical_core_svp_bits - pow_bits) / alpha
+        mlwr_q = ((alpha - 1) * est.quantum_core_svp_bits - pow_bits) / alpha
+        req_mlwe = (alpha * 128.0 + pow_bits) / (alpha - 1)
+        assert abs((mlwr_cl - 128.0) - exp_mlwr_cl) < 0.2
+        assert abs((mlwr_q - 128.0) - exp_mlwr_q) < 0.2
+        assert abs((est.classical_core_svp_bits - req_mlwe) - exp_head_cl) < 0.2
+        assert abs((est.quantum_core_svp_bits - req_mlwe) - exp_head_q) < 0.2
+
+    dec = estimate_mlwr_rounding_hardness(1280, 2**16, 2**10, 1280, sigma_s=1.0)
+    assert abs(dec.classical_core_svp_bits - 327.3) < 0.2
+    assert abs(dec.quantum_core_svp_bits - 297.1) < 0.2

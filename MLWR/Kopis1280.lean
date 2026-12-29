@@ -23,14 +23,21 @@ T = 2 ^ 6, μ = 4` / `CBD₂` secret, `CBD₁` MLWE source noise, `pkSize = 1632
 - `rho6_cbd1_K64_pow_1280_le`, `rho6_cbd1_K64_pow_1536_le`, `rho4_cbd1_K64_pow_2560_le` — tight
   pure-`ℚ` power bounds (`≤ 2 ^ 177`, `≤ 2 ^ 213`, `≤ 2 ^ 155`).
 - `kopis1280_pk_search_mlwr_capstone`, `kopis1280_ct_search_mlwr_capstone`,
-  `kopis1280_pk_ct_search_mlwr_capstone` — concrete Key-Recovery capstones for PK (`m = 5`),
-  CT (`m = 6`), and combined PK+CT (`m = 10`).
+  `kopis1280_pk_ct_search_mlwr_capstone` — concrete single-secret Key-Recovery capstones at
+  uniform-regressor `R_q → R_p` (`K = 64`) sample budgets `m = 5` (single PK), `m = 6`
+  (`ℓ + 1` sample-count proxy), and `m = 10` (`2ℓ` sample-count proxy, e.g., two diversified
+  public keys sharing `s`).
 
 ## Scope note
 
-These capstones certify **Search-MLWR** (secret-key recovery) from `CBD₁`-MLWE. IND-CCA2 and
-Unlinkability in `xiphos-fv` remain grounded in Decision-MLWR (which Rényi divergence does not
-reduce to Decision-MLWE at small `K`).
+These capstones certify single-secret **Search-MLWR** (secret-key recovery) from `CBD₁`-MLWE over
+uniform `R_q^5` regressors (`CBD₂` in `η = μ/2` notation here is identical to `CBD_4` / `μ = 4`
+in `xiphos-fv`). The `m = 5` and `m = 6` bounds clear 128-bit post-quantum Search-MLWR, whereas
+`m = 10` clears 128-bit classically only (`134.5`b cl / `118.5`b q); a real Kopis ciphertext's
+6th component `cm` uses compressed `b ∈ R_p^5`, `p → T` rounding, and the message, and PK/CT use
+independent secrets `s, s'`. These single-secret bounds do **not** cover Xiphos's `M = 10^6`
+diversified keys (`1.28 · 10^9` samples, where `ρ^N` is vacuous); multi-key key recovery at
+`M = 10^6`, IND-CCA2, and Unlinkability in `xiphos-fv` remain grounded in Decision-MLWR.
 -/
 
 @[expose] public section
@@ -202,10 +209,10 @@ theorem kopis1280_pk_search_mlwr_capstone (c : ZMod (2 ^ 16))
   exact mul_le_mul_of_nonneg_right rho6_cbd1_K64_pow_1280_le
     (pow_nonneg (advMLWE_nonneg ψ cbd1 (roundAdv 256 16 6 5 5 c A)) 5)
 
-/-- **Kopis-1280 CT Search-MLWR capstone** (`n = 256, ℓ = 5, k = 16, κ = 6, m = 6, N = 1536,
-α = 6`, `CBD₂` secret and `CBD₁` MLWE noise). Certifies `pBad = (1 / 2) ^ 1280`,
-`rhoAlpha 64 1 6 cbd1 = 8557 / 7776`, and
-`(max 0 (advMLWR - (1 / 2) ^ 1280)) ^ 6 ≤ 2 ^ 213 * advMLWE ^ 5`. -/
+/-- **Kopis-1280 `m = 6` (`ℓ + 1`) uniform-regressor Search-MLWR capstone** (`n = 256, ℓ = 5,
+k = 16, κ = 6, m = 6, N = 1536, α = 6`, `CBD₂` secret and `CBD₁` MLWE noise; ciphertext
+sample-count proxy). Certifies `pBad = (1 / 2) ^ 1280`, `rhoAlpha 64 1 6 cbd1 = 8557 / 7776`,
+and `(max 0 (advMLWR - (1 / 2) ^ 1280)) ^ 6 ≤ 2 ^ 213 * advMLWE ^ 5`. -/
 theorem kopis1280_ct_search_mlwr_capstone (c : ZMod (2 ^ 16))
     (A : (Fin 6 → (Fin 5 → Rq 256 16) × (Fin 256 → ZMod (2 ^ 10))) → (Fin 5 → Rq 256 16)) :
     let ψ := prodSecretPMF 256 16 5 (noiseCoeffPMF 2 16 cbd2)
@@ -228,8 +235,9 @@ theorem kopis1280_ct_search_mlwr_capstone (c : ZMod (2 ^ 16))
   exact mul_le_mul_of_nonneg_right rho6_cbd1_K64_pow_1536_le
     (pow_nonneg (advMLWE_nonneg ψ cbd1 (roundAdv 256 16 6 5 6 c A)) 5)
 
-/-- **Kopis-1280 combined PK+CT Search-MLWR capstone** (`n = 256, ℓ = 5, k = 16, κ = 6, m = 10,
-N = 2560, α = 4`, `CBD₂` secret and `CBD₁` MLWE noise). Certifies `pBad = (1 / 2) ^ 1280`,
+/-- **Kopis-1280 `m = 10` (`2ℓ`) uniform-regressor Search-MLWR capstone** (`n = 256, ℓ = 5,
+k = 16, κ = 6, m = 10, N = 2560, α = 4`, `CBD₂` secret and `CBD₁` MLWE noise; models two
+diversified keys sharing `s`, classical-only `≥ 128`-bit). Certifies `pBad = (1 / 2) ^ 1280`,
 `rhoAlpha 64 1 4 cbd1 = 901 / 864`, and
 `(max 0 (advMLWR - (1 / 2) ^ 1280)) ^ 4 ≤ 2 ^ 155 * advMLWE ^ 3`. -/
 theorem kopis1280_pk_ct_search_mlwr_capstone (c : ZMod (2 ^ 16))
