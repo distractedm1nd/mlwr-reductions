@@ -131,7 +131,7 @@
 
 **Canonical Parameters (locked identically across `mlwr-reductions` and `xiphos-fv`):**
 - Ring degree `n = 256` (`r = 8`), module rank `ℓ = 5` (`d = 1280`), native 16-bit modulus `logQ = 16` (`q = 2^16 = 65536`), compressed modulus `logP = 10` (`p = 2^10 = 1024`, rounding width `K = 64 = 2^6`, `h1 = 32`), message modulus `logT = 6` (`T = 2^6 = 64`, `h2 = 280`), secret distribution `CBD_2` (`μ = 4`), `divLen = 11`, `skSize = 32`, `pkSize = 1632`, `ctSize = 1792`.
-- **Honest Security Scope:** Theorem B1 gives **non-vacuous, post-quantum 128-bit `CBD_1`-MLWE-backed Key-Recovery (`Search-MLWR`) security** (`+42.0`b cl / `+20.6`b q on PK `m = 5`; `+34.8`b cl / `+13.4`b q on CT `m = 6`; `+8.6`b cl on combined `m = 10`). IND-CCA2 and Unlinkability in `xiphos-fv` remain grounded in **Decision-MLWR** (`327.3`b cl / `297.1`b q) with `DFR ≤ 2^-194` (`≤ 2^-174` over `10^6` keys).
+- **Honest Security Scope:** Theorem B1 gives **non-vacuous, post-quantum 128-bit `CBD_1`-MLWE-backed Key-Recovery (`Search-MLWR`) security** (`+42.0`b cl / `+20.6`b q on PK `m = 5`; `+34.8`b cl / `+13.4`b q on CT `m = 6`; `+8.6`b cl on combined `m = 10`). IND-CCA2 and Unlinkability in `xiphos-fv` remain grounded in **Decision-MLWR** (`327.3`b cl / `297.1`b q) with Lean-proved fixed-message single-key `DFR ≤ 2^-198` (`≤ 2^-206` single-coeff, `≤ 2^-178` over `10^6` keys, conditional on `KopisDfrIndependenceAssumption`).
 
 ### 3.1 `MLWR/Kopis1280.lean` (in `mlwr-reductions`, pure `ℚ`)
 - `cbd2 : NoisePMF 2` (`1/16, 4/16, 6/16, 4/16, 1/16`), `cbd2CoeffPMF_even_half`, `pBad_cbd2_eq` (`pBad = (1/2) ^ (n * ℓ)`).
