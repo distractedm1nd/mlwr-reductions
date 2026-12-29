@@ -5,6 +5,7 @@ public import MLWR.Power2Ring
 public import MLWR.ParityInvisibility
 public import MLWR.SearchReduction
 public import MLWR.Barriers
+public import MLWR.MultiRingFilter
 
 /-!
 # Trust boundary census for `MLWR`
@@ -108,3 +109,26 @@ assert_axioms MLWR.sum_noiseStayMatrix_eq_pStay
 assert_axioms MLWR.filterZAlpha_noiseStayMatrix_one_eq_rhoAlpha_pow
 assert_axioms MLWR.single_ring_filter_rhoAlpha_lower_bound
 assert_axioms MLWR.kronecker_tensorization_floor_bin05_K8
+
+/-! ## `MLWR.MultiRingFilter` -/
+
+assert_axioms MLWR.FilterCoordReflectInvariant
+assert_axioms MLWR.singleRingAcceptProb
+assert_axioms MLWR.advMLWEAccepted
+assert_axioms MLWR.advMLWEFiltered
+assert_computable MLWR.isBadRes25
+assert_computable MLWR.avoid25Count +choice
+assert_computable MLWR.avoid25Filter +choice
+assert_axioms MLWR.noiseStayMatrix_reflect_symm
+assert_axioms MLWR.stayMass_noiseStayMatrix_reflect_symm
+assert_axioms MLWR.filterRenyiIntegrand_coordReflectInvariant
+assert_axioms MLWR.avg_filterRenyiIntegrand_eq_filterZAlpha
+assert_axioms MLWR.goodSecret_singleRingAcceptProb_eq_gridMean
+assert_axioms MLWR.filtered_search_mlwe_to_mlwr_prob_le
+assert_axioms MLWR.avoid25Filter_nonneg
+assert_axioms MLWR.avoid25Filter_le_one
+assert_axioms MLWR.avoid25Filter_reflect_invariant
+assert_axioms MLWR.avoid25Filter_gridMean_pos
+assert_axioms MLWR.avoid25Filter_stayMass_pos
+assert_axioms MLWR.avoid25_search_mlwe_to_mlwr_prob_le
+assert_axioms MLWR.avoid25_n2_beats_direct_capstone

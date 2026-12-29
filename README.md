@@ -29,5 +29,4 @@ uv run python scripts/run_phase0_audit.py
 
 - **Phase 0 (Complete):** Exact SOTA baseline, divergence & noise-optimization lab, $R_{2^k}$ local-ring LHL audit, and probabilistic acceptance-filter optimizer.
 - **Phase 1 (Complete):** 3-model committee (Claude Fable 5.2, Gemini 4 Neon, Gemini 4 Carbon) Round 1 leads + Round 2 adversarial red-teaming across Paths A, B1, and C (`14/14` machine-verified tests in `tests/`).
-- **Phase 2 P0 (Complete, committee-audited):** Pure-`ℚ` Lean 4 formalization of Path B1 + single-ring barriers (`MLWR/{Power2Ring,ParityInvisibility,SearchReduction,Barriers,TrustBoundary,CensusCheck}.lean`, `lake build --wfail`, zero `ℝ`/`rpow`/`native_decide`/`sorry`).
-- **Phase 2 P1 (In Progress):** Non-pointwise multi-ring reflection-invariant filter extension (`MLWR/MultiRingFilter.lean`).
+- **Phase 2 P0 + P1 (Complete):** Pure-`ℚ` Lean 4 formalization of Path B1 + single-ring barriers + Path A non-pointwise multi-ring filtering (`MLWR/{Power2Ring,ParityInvisibility,SearchReduction,Barriers,MultiRingFilter,TrustBoundary,CensusCheck}.lean`, `lake build --wfail`, zero `ℝ`/`rpow`/`native_decide`/`sorry`).

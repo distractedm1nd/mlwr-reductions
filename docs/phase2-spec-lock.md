@@ -117,5 +117,10 @@
 
 ### 2.1 `MLWR/MultiRingFilter.lean` — Path A Non-Pointwise Multi-Ring Dominating-Set Reduction
 
-- Plugs any coordinatewise reflection-invariant acceptance filter `g : (Fin n → ZMod K) → ℚ` (`0 ≤ g b ≤ 1`) into `MLWR/ParityInvisibility.lean` (`parity_invisibility_general`)!
-- Proves **`filtered_search_mlwe_to_mlwr_prob_le`**: exact pure-`ℚ` multi-ring Search-MLWE $\to$ Search-MLWR bound with sequential per-ring filtering (`(max 0 (advMLWR - pBad))^α ≤ Z_α(g)^m * advMLWE_filtered^(α - 1)`), plus the concrete `avoid {2, 5}` reflection-invariance proof (`∀ r : ZMod 8, (-r - 1) ∈ ({2, 5} : Finset (ZMod 8)) ↔ r ∈ {2, 5}`)!
+- Plugs any coordinatewise reflection-invariant acceptance filter `g : (Fin n → Fin K) → ℚ` (`FilterCoordReflectInvariant K n g`, `0 ≤ g b`, `0 < gridMean g`, positive `stayMass`) into `MLWR/ParityInvisibility.lean` (`parity_invisibility_rq_ideal`), `MLWR/SearchReduction.lean` (`holder_rat_restricted`, `roundAdv`), and `MLWR/Barriers.lean` (`noiseStayMatrix`, `filterZAlpha`).
+- **Locked Theorems (all directly pinned!):**
+  1. `stayMass_noiseStayMatrix_reflect_symm` & `filterRenyiIntegrand_coordReflectInvariant`: reflection symmetry of `g` and `χ` lifts through `noiseStayMatrix` to the Rényi-`α` integrand on `Fin n → ZMod K`.
+  2. `goodSecret_singleRingAcceptProb_eq_gridMean`: every good secret accepts a single noisy MLWE ring sample with exact marginal probability `gridMean g` (zero bits lost on `s ∈ 𝔪^v \ (2)`).
+  3. **`filtered_search_mlwe_to_mlwr_prob_le`**: exact pure-`ℚ` multi-ring reduction `(max 0 (advMLWR - pBad)) ^ α ≤ (filterZAlpha (noiseStayMatrix (2 ^ κ) B χ) α g) ^ m * (advMLWEFiltered (roundAdv c A)) ^ (α - 1)`.
+  4. **`avoid25Filter_reflect_invariant`** & **`avoid25_search_mlwe_to_mlwr_prob_le`**: concrete computable non-product filter `avoid25Filter τ` on `Fin n → Fin 8` (`isBadRes25`, `avoid25Count`), proving reflection invariance, `0 < gridMean`, `0 < stayMass` (via dominating set `{0, 1, 3, 4, 6, 7}`), and instantiating the filtered reduction at `K = 8, B = 1, χ = cbd1`.
+  5. **`avoid25_n2_beats_direct_capstone`**: concrete pure-`ℚ` `norm_num` witness at `n = 2, K = 8, B = 1, χ = cbd1, α = 4, τ = 1` certifying `gridMean = 15 / 16`, `0 < stayMass`, and `filterZAlpha = 16134191 / 9483264 < (rhoAlpha 8 1 4 cbd1) ^ 2` (`21025 / 11664`). *(The `n = 256, c = 2^{-10}` `255.3`b numerical DP evaluation remains in Python `tests/test_phase1_verifications.py` rather than expanding a 256-coordinate DP in Lean.)*

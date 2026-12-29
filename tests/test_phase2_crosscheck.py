@@ -63,3 +63,33 @@ def test_roundshift_equals_roundnear_exhaustive_kopis():
         round_near = ((z + K // 2) % (K * p)) // K
         assert round_shift == round_near
         assert 0 <= round_shift < p
+
+
+def test_avoid25_n2_tau1_beats_direct_exact():
+    from itertools import product
+
+    probs = {-1: Fraction(1, 4), 0: Fraction(1, 2), 1: Fraction(1, 4)}
+    W = [[Fraction(0)] * 8 for _ in range(8)]
+    for r in range(8):
+        for e, p in probs.items():
+            if 0 <= r + e < 8:
+                W[r][r + e] += p
+
+    rho4 = sum(sum(W[r]) ** (-3) for r in range(8)) / 8
+    assert rho4 == Fraction(145, 108)
+
+    def g(b):
+        return Fraction(1) if sum(1 for x in b if x in (2, 5)) <= 1 else Fraction(0)
+
+    mean = sum(g(b) for b in product(range(8), repeat=2)) / 64
+    assert mean == Fraction(15, 16)
+
+    stays = []
+    for r in product(range(8), repeat=2):
+        m = sum(W[r[0]][b[0]] * W[r[1]][b[1]] * g(b) for b in product(range(8), repeat=2))
+        stays.append(m)
+    assert min(stays) == Fraction(9, 16)
+
+    z4 = sum((mean / m) ** 3 for m in stays) / 64
+    assert z4 == Fraction(16134191, 9483264)
+    assert z4 < rho4**2
