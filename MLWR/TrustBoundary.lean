@@ -6,6 +6,7 @@ public import MLWR.ParityInvisibility
 public import MLWR.SearchReduction
 public import MLWR.Barriers
 public import MLWR.MultiRingFilter
+public import MLWR.Kopis1280
 
 /-!
 # Trust boundary census for `MLWR`
@@ -134,3 +135,16 @@ assert_axioms MLWR.avoid25Filter_gridMean_pos
 assert_axioms MLWR.avoid25Filter_stayMass_pos
 assert_axioms MLWR.avoid25_search_mlwe_to_mlwr_prob_le
 assert_axioms MLWR.avoid25_n2_beats_direct_capstone
+
+/-! ## `MLWR.Kopis1280` -/
+
+assert_computable MLWR.cbd2 +choice
+assert_axioms MLWR.pBad_cbd2_eq
+assert_axioms MLWR.rho6_cbd1_K64_eq
+assert_axioms MLWR.rho4_cbd1_K64_eq
+assert_axioms MLWR.rho6_cbd1_K64_pow_1280_le
+assert_axioms MLWR.rho6_cbd1_K64_pow_1536_le
+assert_axioms MLWR.rho4_cbd1_K64_pow_2560_le
+assert_axioms MLWR.kopis1280_pk_search_mlwr_capstone
+assert_axioms MLWR.kopis1280_ct_search_mlwr_capstone
+assert_axioms MLWR.kopis1280_pk_ct_search_mlwr_capstone

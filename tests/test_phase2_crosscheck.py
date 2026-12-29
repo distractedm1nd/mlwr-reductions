@@ -93,3 +93,24 @@ def test_avoid25_n2_tau1_beats_direct_exact():
     z4 = sum((mean / m) ** 3 for m in stays) / 64
     assert z4 == Fraction(16134191, 9483264)
     assert z4 < rho4**2
+
+
+def test_kopis1280_track_b_constants_exact_and_sharp():
+    K = 64
+    rho6 = sum(_p_stay_cbd1(K, r) ** (-5) for r in range(K)) / K
+    rho4 = sum(_p_stay_cbd1(K, r) ** (-3) for r in range(K)) / K
+    assert rho6 == Fraction(8557, 7776)
+    assert rho4 == Fraction(901, 864)
+
+    # 1-bit sharp power bounds matching MLWR/Kopis1280.lean
+    assert rho6**1280 <= Fraction(2**177)
+    assert rho6**1280 > Fraction(2**176)
+    assert rho6**1536 <= Fraction(2**213)
+    assert rho6**1536 > Fraction(2**212)
+    assert rho4**2560 <= Fraction(2**155)
+    assert rho4**2560 > Fraction(2**154)
+
+    # CBD_2 even mass = 1/2 -> pBad = (1/2)^1280
+    even_mass = sum(Fraction(comb(4, i), 16) for i in range(5) if (i - 2) % 2 == 0)
+    assert even_mass == Fraction(1, 2)
+    assert even_mass**1280 == Fraction(1, 2) ** 1280

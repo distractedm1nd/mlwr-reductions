@@ -124,3 +124,23 @@
   3. **`advMLWEFiltered_nonneg`, `advMLWEFiltered_le_one`, & `filtered_search_mlwe_to_mlwr_prob_le`**: `advMLWEFiltered` normalizes per-secret by `(singleRingAcceptProb ... s) ^ m` (modeling idealized sequential per-ring rejection sampling with expected `m / gridMean g` queries on good secrets, satisfying `0 ≤ advMLWEFiltered ≤ 1` for every nonnegative `g`, and directly consuming `goodSecret_singleRingAcceptProb_eq_gridMean`), yielding the exact pure-`ℚ` multi-ring reduction `(max 0 (advMLWR - pBad)) ^ α ≤ (filterZAlpha (noiseStayMatrix (2 ^ κ) B χ) α g) ^ m * (advMLWEFiltered (roundAdv c A)) ^ (α - 1)`.
   4. **`avoid25Filter_reflect_invariant`** & **`avoid25_search_mlwe_to_mlwr_prob_le`**: concrete computable non-product filter `avoid25Filter τ` on `Fin n → Fin 8` (`isBadRes25`, `avoid25Count`), proving reflection invariance, `0 < gridMean`, `0 < stayMass` (via dominating set `{0, 1, 3, 4, 6, 7}`), and instantiating the filtered reduction at `K = 8, B = 1, χ = cbd1`.
   5. **`avoid25_n2_beats_direct_capstone`**: concrete pure-`ℚ` `norm_num` witness at `n = 2, K = 8, B = 1, χ = cbd1, α = 4, τ = 1` certifying `gridMean = 15 / 16`, `0 < stayMass`, and `filterZAlpha = 16134191 / 9483264 < (rhoAlpha 8 1 4 cbd1) ^ 2` (`21025 / 11664`, gross per-ring divergence; query-complexity `1 / c` accounting and the `n = 256, c = 2^{-10}` `255.3`b numerical DP evaluation remain in Python `tests/test_phase1_verifications.py`).
+
+---
+
+## 3. Track B Extension — Re-Parameterized MLWE-Reducible `Kopis-1280` / `Xiphos-1280`
+
+**Canonical Parameters (locked identically across `mlwr-reductions` and `xiphos-fv`):**
+- Ring degree `n = 256` (`r = 8`), module rank `ℓ = 5` (`d = 1280`), native 16-bit modulus `logQ = 16` (`q = 2^16 = 65536`), compressed modulus `logP = 10` (`p = 2^10 = 1024`, rounding width `K = 64 = 2^6`, `h1 = 32`), message modulus `logT = 6` (`T = 2^6 = 64`, `h2 = 280`), secret distribution `CBD_2` (`μ = 4`), `divLen = 11`, `skSize = 32`, `pkSize = 1632`, `ctSize = 1792`.
+- **Honest Security Scope:** Theorem B1 gives **non-vacuous, post-quantum 128-bit `CBD_1`-MLWE-backed Key-Recovery (`Search-MLWR`) security** (`+42.0`b cl / `+20.6`b q on PK `m = 5`; `+34.8`b cl / `+13.4`b q on CT `m = 6`; `+8.6`b cl on combined `m = 10`). IND-CCA2 and Unlinkability in `xiphos-fv` remain grounded in **Decision-MLWR** (`327.3`b cl / `297.1`b q) with `DFR ≤ 2^-194` (`≤ 2^-174` over `10^6` keys).
+
+### 3.1 `MLWR/Kopis1280.lean` (in `mlwr-reductions`, pure `ℚ`)
+- `cbd2 : NoisePMF 2` (`1/16, 4/16, 6/16, 4/16, 1/16`), `cbd2CoeffPMF_even_half`, `pBad_cbd2_eq` (`pBad = (1/2) ^ (n * ℓ)`).
+- `rho6_cbd1_K64_eq`: `rhoAlpha 64 1 6 cbd1 = 8557 / 7776`; `rho4_cbd1_K64_eq`: `rhoAlpha 64 1 4 cbd1 = 901 / 864`.
+- Pure `norm_num` power bounds: `(8557/7776)^1280 ≤ 2^177`, `(8557/7776)^1536 ≤ 2^213`, `(901/864)^2560 ≤ 2^155`.
+- Concrete capstones (all directly pinned in `MLWR/TrustBoundary.lean`):
+  1. `kopis1280_pk_search_mlwr_capstone` (`n=256, k=16, κ=6, ℓ=5, m=5, α=6`, `CBD_2` secret, `CBD_1` noise, `pBad = (1/2)^1280`, `≤ 2^177 * advMLWE^5`).
+  2. `kopis1280_ct_search_mlwr_capstone` (`m=6, N=1536, α=6`, `≤ 2^213 * advMLWE^5`).
+  3. `kopis1280_pk_ct_search_mlwr_capstone` (`m=10, N=2560, α=4`, `≤ 2^155 * advMLWE^3`).
+
+### 3.2 `xiphos1280Params` & Capstones (in `xiphos-fv` branch `feat/kopis-1280`)
+- Mirrors every `xiphos1024` instantiation across `Params`, `Kopis/{Serialize,Spread,DFR,Bridge}`, `Leakage/Stage1CT`, `Security/{QROMBounds,UnifiedROM}`, `Capstones`, `QROM/Capstones`, `TrustedDefs`, and `TrustBoundary` — all 6/6 CI gates green.
